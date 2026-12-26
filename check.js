@@ -440,7 +440,7 @@
           for (const v of [s.width, s.height]) if (v.is !== "number" || v.value < 50 || v.value > 4000) throw new Problem(line, "the window size has to be two plain numbers from 50 to 4000.");
           return;
         case "thing":
-          place(s.at, s, ctx); number(s.size, "the size");
+          place(s.at, s, ctx); number(s.size, "the size"); if (s.tall) number(s.tall, "the size");
           if (s.group) { s.sym = { is: "thing", name: s.name, id: newId(s.name) }; ctx.scope.set(s.name, s.sym); }
           else s.sym = things.get(s.name);
           return;
@@ -458,7 +458,7 @@
           if (s.speed && !ctx.moving) throw speedProblem(s, `turn ${s.name} ${s.way} at 180 speed`);
           return;
         case "keep": thing(); return;
-        case "resize": thing(); number(s.size, "the size"); return;
+        case "resize": thing(); number(s.size, "the size"); if (s.tall) number(s.tall, "the size"); return;
         case "drop": case "jump": thing(); number(s.value, `"${s.do}"`); return;
         case "land":
           thing();

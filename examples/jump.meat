@@ -1,0 +1,21 @@
+note: a jumping game. A and D to walk, space to jump, reach the star
+
+create window "Jump" 640 by 400 in blue
+create ground as green square at 320, 390 size 640 by 20 in platforms
+create step as brown square at 200, 310 size 120 by 16 in platforms
+create step2 as brown square at 380, 240 size 120 by 16 in platforms
+create step3 as brown square at 540, 170 size 120 by 16 in platforms
+create star as yellow circle at 560, 140 size 26
+create guy from "guy.png" at 60, 300 size 40
+
+drop guy at 1200 gravity
+land guy on platforms
+keep guy inside window
+
+if pressed "a" move guy left at 180 speed
+if pressed "d" move guy right at 180 speed
+if pressed "space" and guy is landed jump guy at 520 speed
+
+if guy touches star
+    say "You made it!"
+    stop

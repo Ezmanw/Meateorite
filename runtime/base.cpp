@@ -62,12 +62,20 @@ template <class T> void sort(const List<T>& l) { std::sort(l->begin(), l->end())
 inline bool contains(const string& all, const string& part) { return all.find(part) != string::npos; }
 template <class T, class V> bool contains(const List<T>& l, V v) { for (const auto& x : *l) if (equal<T>(T(x), T(v))) return true; return false; }
 template <class T> std::vector<T> every(const List<T>& l) { return *l; }
-inline std::vector<double> times(double n) { std::vector<double> all; for (double i = 1; i <= n; i++) all.push_back(i); return all; }
-inline std::vector<double> each(double from, double to) {
-    std::vector<double> all;
-    if (from <= to) for (double n = from; n <= to; n++) all.push_back(n); else for (double n = from; n >= to; n--) all.push_back(n);
-    return all;
-}
+// Counts one number at a time, so big counts don't fill the memory.
+struct Counting {
+    double from, to, by;
+    struct Step {
+        double n, to, by;
+        double operator*() const { return n; }
+        void operator++() { n += by; }
+        bool operator!=(const Step&) const { return n * by <= to * by; }
+    };
+    Step begin() const { return {from, to, by}; }
+    Step end() const { return {from, to, by}; }
+};
+inline Counting times(double n) { return {1, n, 1}; }
+inline Counting each(double from, double to) { return {from, to, from <= to ? 1.0 : -1.0}; }
 inline double length(const string& t) { return (double)std::count_if(t.begin(), t.end(), [](char c) { return ((unsigned char)c & 0xC0) != 0x80; }); }
 template <class T> double length(const List<T>& l) { return (double)l->size(); }
 inline string uppercase(string t) { for (auto& c : t) if (c >= 'a' && c <= 'z') c -= 32; return t; }

@@ -1,0 +1,40 @@
+note: run from the red squares. Tap or click to shoot
+
+create window "Chase" 640 by 400 in black
+create guy from "guy.png" at 320, 200 size 40
+keep guy inside window
+
+set score to 0
+set speed_up to 60
+show "Score: {score}  Enemies: {length of enemies}" at 16, 12 size 18 in white
+
+if pressed "w" move guy up at 200 speed
+if pressed "a" move guy left at 200 speed
+if pressed "s" move guy down at 200 speed
+if pressed "d" move guy right at 200 speed
+
+every 1.5 seconds
+    if length of enemies is less than 12
+        create enemy as red square at random place size 26 in enemies
+        if enemy touches guy remove enemy
+    add 2 to speed_up
+
+if tapped mouse
+    create bullet as yellow circle at guy size 10 in bullets
+    point bullet towards mouse
+
+always
+    for each enemy in enemies
+        point enemy towards guy
+        move enemy towards guy at speed_up speed
+    for each bullet in bullets
+        move bullet forward at 500 speed
+        if bullet touches edge remove bullet
+        if bullet touches any enemy in enemies
+            remove enemy
+            remove bullet
+            add 1 to score
+
+if guy touches any enemy in enemies
+    say "Caught! You got {score}"
+    stop

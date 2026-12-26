@@ -1,11 +1,11 @@
 // Turns an app into a real Android project: Kotlin, Jetpack Compose and
 // Material 3 Expressive. It only includes the parts, permissions and libraries
 // that the program really uses.
+(function (root) {
 "use strict";
-const fs = require("node:fs");
-const path = require("node:path");
-const { Kotlin, runtime, capital, check, real, Problem } = require("./translate.js");
-const { eachStep, eachValue } = require("./language.js");
+const node = typeof module !== "undefined";
+const { Kotlin, runtime, capital, check, real, Problem } = node ? require("./translate.js") : root.MeateoriteTranslate;
+const { eachStep, eachValue } = node ? require("./language.js") : root.MeateoriteLanguage;
 const ICON_PATHS = JSON.parse(runtime("icons.json"));
 
 const SEEDS = { red: "B3261E", orange: "E8710A", yellow: "F9C80E", green: "2E7D32", blue: "1565C0", purple: "6750A4", pink: "D81B60", white: "FFFFFF", black: "000000", grey: "757575", brown: "795548" };
@@ -141,7 +141,7 @@ class Compose extends Kotlin {
       if (floating.length > 1) throw new Problem(floating[1].line, "a page can only have one floating button. Try: create filled button");
       const others = rest.filter(s => !floating.includes(s));
       return ["@Composable", ...this.wrap(`fun ${capital(this.safe(p.name))}Page() {`,
-        this.wrap(`Page(${this.quote(p.name)}, title = { ${this.shown(title.value)} }, tabs = tabs${floating.length ? ", floating = {" : ") {"}`, this.parts(floating.length ? floating : others), floating.length ? "}) {" : "}")
+        this.wrap(`Page(title = { ${this.shown(title.value)} }${floating.length ? ", floating = {" : ") {"}`, this.parts(floating.length ? floating : others), floating.length ? "}) {" : "}")
           .concat(floating.length ? [...this.pad(this.parts(others)), "}"] : [])), ""];
     });
     const popups = [...program.popups.values()].flatMap(p => ["@Composable", ...this.wrap(`fun ${capital(this.safe(p.name))}Popup() {`,
@@ -317,11 +317,12 @@ ${parts.Background ? service("BackgroundService", "specialUse") + `            <
   };
   for (const icon of maker.icons) files[`${res}drawable/ic_${icon}.xml`] = vector(icon, 24, 960, 0, 960, "#000000");
   for (const [name, used] of Object.entries(parts)) if (used) files[`${java}${name}.kt`] = runtime(`android/${name}.kt`);
-  return { files, assets: [...assets.values()], id, permissions, title: app.title };
+  return { files, program: programText, assets: [...assets.values()], id, permissions, title: app.title };
 }
 
 // Writes the whole project, with the sounds and pictures that sit next to the program.
 function writeProject(programFile, folder) {
+  const fs = require("node:fs"), path = require("node:path");
   const project = toProject(fs.readFileSync(programFile, "utf8"));
   for (const [name, text] of Object.entries(project.files)) {
     fs.mkdirSync(path.dirname(path.join(folder, name)), { recursive: true });
@@ -337,4 +338,7 @@ function writeProject(programFile, folder) {
   return project;
 }
 
-module.exports = { toProject, writeProject };
+const api = { toProject, writeProject };
+if (node) module.exports = api;
+else root.MeateoriteAndroid = api;
+})(globalThis);

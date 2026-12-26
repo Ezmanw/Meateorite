@@ -94,4 +94,32 @@ class TimerTest {
         assertEquals("[\"Calm tune\"]", saved.getString("tune", null))
         assertTrue(saved.getString("presets", "")!!.contains("Eggs"))
     }
+
+    // Floating, running in the background and the lively ring
+    @Test fun overOtherApps() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val screen = ActivityScenario.launch(MainActivity::class.java)
+        page.waitForIdle()
+        org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true)
+        returns++
+        page.runOnUiThread { Data.float = true; Actions.begin(100.0); Data.total = 200.0 }
+        page.waitForIdle()
+
+        val service = Shadows.shadowOf(app).nextStartedService
+        assertEquals("app.meateorite.BackgroundService", service.component!!.className)
+        val running = org.robolectric.Robolectric.buildService(BackgroundService::class.java, service).create().startCommand(0, 1)
+        val note = Shadows.shadowOf(running.get()).lastForegroundNotification
+        assertTrue(Shadows.shadowOf(note).contentTitle.toString(), Shadows.shadowOf(note).contentTitle.endsWith("left") || Shadows.shadowOf(note).contentTitle == "Timer is running")
+
+        for (i in 1..40) { page.mainClock.advanceTimeByFrame(); Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)) }
+        picture("6-ring")
+
+        // The bubble keeps working after the app leaves the screen.
+        screen.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        page.onNode(hasText("Stop") and hasClickAction()).assertExists().performClick()
+        page.waitForIdle()
+        assertEquals("ready", Data.state)
+        page.onNode(hasText("Stop") and hasClickAction()).assertDoesNotExist()
+        running.destroy()
+    }
 }

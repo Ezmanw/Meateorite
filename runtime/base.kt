@@ -25,7 +25,7 @@ fun <T : Comparable<T>> sort(all: MutableList<T>) { all.sort() }
 fun contains(all: String, part: String): Boolean = part in all
 fun <T> contains(all: List<T>, part: T): Boolean = all.any { equal(it, part) }
 fun <T> every(all: List<T>): List<T> = all.toList()
-fun times(n: Double): List<Double> = (1..max(0.0, floor(n)).toInt()).map { it.toDouble() }
+fun times(n: Double): Sequence<Double> = generateSequence(1.0) { it + 1 }.takeWhile { it <= n }
 fun each(from: Double, to: Double): Sequence<Double> = if (from <= to) generateSequence(from) { it + 1 }.takeWhile { it <= to } else generateSequence(from) { it - 1 }.takeWhile { it >= to }
 fun length(t: String): Double = t.codePointCount(0, t.length).toDouble()
 fun length(all: List<*>): Double = all.size.toDouble()

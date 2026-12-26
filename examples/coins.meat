@@ -1,22 +1,22 @@
 note: walk around with W A S D and collect 5 coins
 
-create window "Coin Hunt"
-create guy from "guy.png"
-create coin as a yellow circle
-move coin to a random place
+create window "Coin Hunt" 640 by 400 in white
+create guy from "guy.png" at 320, 200 size 48
+create coin as yellow circle at random place size 30
+keep guy inside window
 
 set score to 0
-show "Coins: {score}"
+show "Coins: {score}" at 16, 12 size 20 in black
 
-if pressed "w" move guy up
-if pressed "a" move guy left
-if pressed "s" move guy down
-if pressed "d" move guy right
-keep guy inside window
+if pressed "w" move guy up at 240 speed
+if pressed "a" move guy left at 240 speed
+if pressed "s" move guy down at 240 speed
+if pressed "d" move guy right at 240 speed
 
 if guy touches coin
     add 1 to score
-    move coin to a random place
+    play sound "ding.wav"
+    move coin to random place
 
 if score is 5
     say "You win!"

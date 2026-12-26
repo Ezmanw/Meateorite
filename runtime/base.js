@@ -22,7 +22,7 @@ function remove(list, v) { const at = list.findIndex(x => equal(x, v)); if (at >
 function sort(list) { list.sort((a, b) => a < b ? -1 : a > b ? 1 : 0); }
 function contains(all, part) { return typeof all === "string" ? all.includes(part) : all.some(x => equal(x, part)); }
 function every(list) { return [...list]; }
-function times(n) { return Array.from({ length: Math.max(0, Math.floor(n)) }, (_, i) => i + 1); }
+function* times(n) { for (let i = 1; i <= n; i++) yield i; }
 function* each(from, to) { if (from <= to) for (let n = from; n <= to; n++) yield n; else for (let n = from; n >= to; n--) yield n; }
 function length(v) { return typeof v === "string" ? [...v].length : v.length; }
 function uppercase(t) { return t.toUpperCase(); }
@@ -44,18 +44,23 @@ function bigger(a, b) { return Math.max(a, b); }
 function smaller(a, b) { return Math.min(a, b); }
 function sine(d) { return Math.sin(d * Math.PI / 180); }
 function cosine(d) { return Math.cos(d * Math.PI / 180); }
-function wait(seconds) { return new Promise(done => setTimeout(done, seconds * 1000)); }
-//HOST
 const outside = globalThis.MeateoriteHost;
+// Stops a loop that would freeze the page.
+const runtime = {
+  count: 0, since: Date.now(), line: 0,
+  fresh() { this.count = 0; this.since = Date.now(); },
+  careful(line) { this.line = line; if (++this.count % 500 === 0 && Date.now() - this.since > 3000) throw new Error("this has been repeating for too long. Does the loop ever end?"); },
+};
 let input;
+function wait(seconds) { return new Promise((done, fail) => setTimeout(() => { runtime.fresh(); outside?.stopped ? fail(new Stop()) : done(); }, seconds * 1000)); }
 function say(t) { if (outside) outside.say(t); else console.log(t); }
 async function ask(question) {
-  if (outside) return outside.ask(question);
+  if (outside) { const answer = await outside.ask(question); runtime.fresh(); return answer; }
   input ??= require("node:readline").createInterface({ input: process.stdin })[Symbol.asyncIterator]();
   console.log(question);
   const line = await input.next();
   process.stdin.unref?.();
   return line.done ? "" : line.value;
 }
-async function get(from) { const answer = await fetch(from); if (!answer.ok) throw new Error("the internet said no: " + answer.status); return answer.text(); }
-//END
+async function get(from) { const answer = await fetch(from); if (!answer.ok) throw new Error("the internet said no: " + answer.status); runtime.fresh(); return answer.text(); }
+

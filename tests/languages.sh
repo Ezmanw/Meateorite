@@ -4,7 +4,7 @@
 cd "$(dirname "$0")/.."
 program=$1; typed=${2:-Zed}; out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
 for language in javascript python lua cpp csharp kotlin; do
-    node tools/translate.js "$program" $language "$out" > /dev/null || exit 1
+    node meateorite.js "$program" $language "$out" > /dev/null || exit 1
 done
 cd "$out"
 have() { command -v "$1" > /dev/null; }

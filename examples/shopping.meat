@@ -1,36 +1,32 @@
-note: a real Android app with a shopping list
+note: a shopping list that remembers everything
 
-create app "Shopping" in purple
+create app "Shopping" in green with bouncy motion
+use phone theme
+use icon list
+
 create list items
+set entry to ""
 set bought to 0
+remember items
+remember bought
 
 create page home
     create title "My shopping"
-    create row
+    create row spread
         create textbox entry "What do you need?"
-        create button "Add"
+        create filled button "Add"
     if tapped button "Add"
         if entry is ""
             say "Type something first"
         otherwise
             add entry to items
             set entry to ""
-    for each item in items
+    for each item_name in items
         create card
-            create row
-                create text item
-                create button "Got it"
+            create row spread
+                create medium text item_name
+                create tonal button "Got it" with icon check
                 if tapped button "Got it"
-                    remove item from items
+                    remove item_name from items
                     add 1 to bought
-    create button "How am I doing?"
-    if tapped button "How am I doing?" go to progress
-
-create page progress
-    create title "Progress"
-    if bought is 0
-        create text "Nothing bought yet."
-    otherwise
-        create text "Things bought: {bought}"
-    create button "Back to my list"
-    if tapped button "Back to my list" go to home
+    create small text "Things bought: {bought}"

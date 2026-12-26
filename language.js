@@ -432,7 +432,7 @@
       if (r.accept("app")) {
         const title = r.text('create app "Timer" in purple with bouncy motion');
         const example = `create app "${title}" in purple with bouncy motion`;
-        if (!r.accept("in")) r.fail(`what colour should the app be? Try: ${example}`);
+        if (!r.accept("in")) r.fail(`what colour should the app be? Try: ${example} (or "in wallpaper colours" to match the phone)`);
         const colour = r.choose([...COLOURS, "wallpaper"], example);
         if (colour === "wallpaper") r.accept("colours", "colors");
         if (!r.accept("with")) r.fail(`how should things move? Pick bouncy, calm or no motion. Try: ${example}`);
@@ -466,6 +466,7 @@
       thing.at = spot(r, `create ${name} ${look} at 320, 200 size 48`);
       if (!r.accept("size")) r.fail(`how big should ${name} be? Add "size 48" to the end of this line.`);
       thing.size = r.value();
+      if (r.accept("by")) thing.tall = r.value();
       if (r.accept("in")) thing.group = r.name(`create ${name} ${look} at 320, 200 size 48 in ${name}s`);
       return thing;
     }
@@ -743,7 +744,7 @@
         case "resize": {
           const name = r.name("resize guy to 100");
           r.expect("to", `resize ${name} to 100`);
-          return { do: "resize", name, size: r.value() };
+          return { do: "resize", name, size: r.value(), tall: r.accept("by") ? r.value() : undefined };
         }
         case "drop": case "jump": {
           const unit = action === "drop" ? "gravity" : "speed", usual = action === "drop" ? 900 : 450;

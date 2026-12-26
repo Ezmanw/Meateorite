@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
@@ -34,6 +35,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.receiveAsFlow
 //THEME-IMPORT
 
 enum class Motion { Bouncy, Calm, No }
@@ -63,6 +66,8 @@ fun AppTheme(content: @Composable () -> Unit) {
 
 // ----- Moving between pages -----
 
+class Tab(val label: String, val icon: Int, val page: String)
+
 object Pages {
     val open = mutableStateListOf<String>()
     val popups = mutableStateListOf<String>()
@@ -70,7 +75,9 @@ object Pages {
 
     fun goTo(page: String, isTab: Boolean) {
         if (page == open.last()) return
-        forward = page !in open
+        val (from, to) = tabs.indexOfFirst { it.page == open.last() } to tabs.indexOfFirst { it.page == page }
+        // Tabs move the way they sit in the bar. Other pages move forward, unless they were open already.
+        forward = if (from >= 0 && to >= 0) to > from else page !in open
         if (isTab) { open.clear(); open.add(page) }
         else if (page in open) while (open.last() != page) open.removeAt(open.lastIndex)
         else open.add(page)
@@ -85,42 +92,45 @@ object Pages {
     fun closePopup(name: String) { popups.remove(name) }
 }
 
+// The bar at the bottom stays still. Only the page above it moves.
 @Composable
 fun PageSwitcher(content: @Composable (String) -> Unit) {
     BackHandler(enabled = Pages.open.size > 1) { Pages.back() }
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) {
+        Messages.waiting.receiveAsFlow().collectLatest { snackbar.showSnackbar(it) }
+    }
     val slide = MaterialTheme.motionScheme.defaultSpatialSpec<androidx.compose.ui.unit.IntOffset>()
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    AnimatedContent(Pages.open.last(), transitionSpec = {
-        val way = if (Pages.forward) 1 else -1
-        (slideInHorizontally(slide) { it / 4 * way } + fadeIn(fade)) togetherWith (slideOutHorizontally(slide) { -it / 4 * way } + fadeOut(fade))
-    }, label = "page") { content(it) }
-}
-
-class Tab(val label: String, val icon: Int, val page: String)
-
-@Composable
-fun Page(name: String, title: () -> String, tabs: List<Tab>, floating: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    val snackbar = remember { SnackbarHostState() }
-    if (Pages.open.last() == name) LaunchedEffect(Unit) {
-        for (message in Messages.waiting) {
-            snackbar.currentSnackbarData?.dismiss()
-            kotlinx.coroutines.coroutineScope { snackbar.showSnackbar(message) }
-        }
-    }
+    val places = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     Scaffold(
-        topBar = { TopAppBar(title = { Text(lastGood { title() }) }) },
         snackbarHost = { SnackbarHost(snackbar) },
-        floatingActionButton = { floating?.invoke() },
+        contentWindowInsets = WindowInsets(0),
         bottomBar = {
-            if (tabs.isNotEmpty()) ShortNavigationBar {
-                for (tab in tabs) ShortNavigationBarItem(
-                    selected = Pages.open.last() == tab.page,
-                    onClick = { Pages.goTo(tab.page, true) },
-                    icon = { Icon(painterResource(tab.icon), null) },
-                    label = { Text(tab.label) },
-                )
+            if (tabs.isNotEmpty()) NavigationBar(Modifier.fillMaxWidth()) {
+                for (tab in tabs) {
+                    val chosen = Pages.open.last() == tab.page
+                    val big by animateFloatAsState(if (chosen) 1.15f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "tab")
+                    NavigationBarItem(
+                        selected = chosen, onClick = { Pages.goTo(tab.page, true) },
+                        icon = { Icon(painterResource(tab.icon), null, Modifier.graphicsLayer { scaleX = big; scaleY = big }) }, label = { Text(tab.label) },
+                    )
+                }
             }
         },
+    ) { space ->
+        AnimatedContent(Pages.open.last(), Modifier.padding(space).consumeWindowInsets(space).fillMaxSize(), transitionSpec = {
+            val way = if (Pages.forward) 1 else -1
+            (slideInHorizontally(slide) { it * way } + fadeIn(fade)) togetherWith (slideOutHorizontally(slide) { -it * way } + fadeOut(fade))
+        }, label = "page") { page -> places.SaveableStateProvider(page) { content(page) } }
+    }
+}
+
+@Composable
+fun Page(title: () -> String, floating: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    Scaffold(
+        topBar = { TopAppBar(title = { Text(lastGood { title() }) }) },
+        floatingActionButton = { floating?.invoke() },
     ) { space ->
         Column(
             Modifier.padding(space).consumeWindowInsets(space).imePadding().fillMaxSize().verticalScroll(rememberScrollState())
