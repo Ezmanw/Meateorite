@@ -1,0 +1,184 @@
+note: a timer app that uses nearly everything an Android phone can do
+
+create app "Fluid Timer" in purple with bouncy motion
+use phone theme
+use icon timer
+
+kind preset has name and minutes
+
+set minutes to 5
+set left to 0
+set total to 1
+set ends to 0
+set state to "ready"
+set buzz to yes
+set float to no
+set tune to "Nothing"
+set song to ""
+set newname to ""
+set answer to ""
+create list presets
+add new preset with "Tea" and 3 to presets
+add new preset with "Pasta" and 10 to presets
+create list history
+
+remember minutes
+remember buzz
+remember tune
+remember song
+remember presets
+remember history
+
+create tab "Timer" with icon timer to home
+create tab "Presets" with icon list to saved
+create tab "Music" with icon music to sounds
+create tab "Settings" with icon settings to setup
+
+note: ---------- what the timer does ----------
+
+to begin amount
+    set total to amount
+    set left to amount
+    set ends to now + amount
+    set state to "running"
+    run in background saying "Timer is running"
+    if tune is "Calm tune"
+        play music "calm.wav" called "Calm tune" again and again
+    if tune is "My song" and song is not ""
+        play music song called "My song" again and again
+    if float is yes and allowed overlay
+        show overlay bubble at 40, 200
+
+to finish
+    set state to "ready"
+    set left to 0
+    stop music
+    hide overlay bubble
+    stop running in background
+
+every 0.1 seconds
+    if state is "running"
+        set left to bigger of ends - now and 0
+        run in background saying "{clock of left} left"
+        if left is 0
+            finish
+            play sound "bell.wav"
+            if buzz is yes vibrate for 1 seconds
+            add "{clock of total} timer" to history
+            open popup done
+            if allowed notifications notify "Time's up" saying "Your {clock of total} timer is done"
+
+note: ---------- what you see ----------
+
+create page home
+    create title "Fluid Timer"
+    if state is "ready"
+        create row in middle
+            create ring at minutes out of 60 size 280
+                create huge text "{minutes}:00"
+        create slider minutes "Minutes" from 1 to 60
+        create row in middle
+            create filled button "Start" with icon play
+        if tapped button "Start" begin minutes * 60
+    otherwise
+        create row in middle
+            create ring at left out of total size 280
+                create huge text "{clock of left}"
+        create row in middle
+            if state is "running"
+                create tonal button "Pause" with icon pause
+            otherwise
+                create filled button "Carry on" with icon play
+            create outlined button "+1 min" with icon add
+            create plain button "Cancel" with icon close
+        if tapped button "Pause"
+            set state to "paused"
+            pause music
+        if tapped button "Carry on"
+            set ends to now + left
+            set state to "running"
+            resume music
+        if tapped button "+1 min"
+            add 60 to left
+            add 60 to total
+            add 60 to ends
+        if tapped button "Cancel" finish
+
+create page saved
+    create title "Presets"
+    for each p in presets
+        create card
+            create row spread
+                create medium text "{name of p}, {minutes of p} min"
+                create tonal button "Go" with icon play
+                create plain button "Delete" with icon delete
+                if tapped button "Go"
+                    begin minutes of p * 60
+                    go to home
+                if tapped button "Delete" remove p from presets
+    create floating button "New preset" with icon add
+    if tapped button "New preset" open popup naming
+
+create page sounds
+    create title "Music while you wait"
+    create choice tune "Nothing", "Calm tune", "My song"
+    if tune is "My song"
+        create tonal button "Pick a song" with icon music
+        if tapped button "Pick a song" choose music into song
+    if music is playing
+        create card
+            create medium text "Playing now"
+            create bar at music position out of music length
+            create small text "{clock of music position} of {clock of music length}"
+            create row in middle
+                create tonal button "Quiet" with icon pause
+            if tapped button "Quiet" pause music
+
+create page setup
+    create title "Settings"
+    create card
+        create switch buzz "Buzz when it's done"
+        create switch float "Float on top of other apps"
+        create tonal button "Allow notifications" with icon bell
+        create tonal button "Allow floating" with icon phone
+        create outlined button "Ask for root" with icon lock
+    if tapped button "Allow notifications" ask permission for notifications
+    if tapped button "Allow floating" ask permission for overlay
+    if tapped button "Ask for root"
+        ask permission for root
+        if allowed root
+            run "id" as root into answer
+            say "You are root: {answer}"
+        otherwise
+            say "This phone isn't rooted, and that's fine"
+    create medium text "Finished timers: {length of history}"
+    for each h in history
+        create small text h
+
+create popup naming
+    create title "New preset"
+    create textbox newname "Name"
+    create slider minutes "Minutes" from 1 to 60
+    create row in right
+        create plain button "Never mind"
+        create filled button "Save"
+    if tapped button "Never mind" close popup naming
+    if tapped button "Save"
+        if newname is ""
+            say "Give it a name first"
+        otherwise
+            add new preset with newname and minutes to presets
+            set newname to ""
+            close popup naming
+
+create popup done
+    create title "Time's up!"
+    create row in middle
+        create filled button "Nice" with icon check
+    if tapped button "Nice" close popup done
+
+create overlay bubble
+    create large text "{clock of left}"
+    create row in middle
+        create plain button "Stop" with icon stop
+    if tapped button "Stop" finish

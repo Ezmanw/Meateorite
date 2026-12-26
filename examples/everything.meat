@@ -1,0 +1,82 @@
+note: a tour of the whole language. It runs the same in every language
+
+kind person has name and age
+
+to greet someone
+    say "Hello, {name of someone}!"
+
+to find total of prices
+    set answer to 0
+    for each price in prices
+        add price to answer
+    give back answer
+
+to find firstbig of numbers and limit
+    try
+        for each n in numbers
+            if n is more than limit
+                give back n
+        say "none"
+    otherwise
+        say "went wrong"
+    give back 0
+
+create list people
+add new person with "Ana" and 30 to people
+add new person with "Bo" and 9 to people
+for each p in people
+    greet p
+    if age of p is at least 18
+        say "{name of p} is grown up"
+    otherwise if age of p is more than 8
+        say "{name of p} is {age of p}"
+    otherwise
+        say "tiny"
+add 1 to age of item 2 of people
+say "Bo is now {age of item 2 of people}"
+
+set bill to list of 12.5, 8, 30
+say "Total: {total of bill}, first big one: {firstbig of bill and 10}"
+if 0.1 + 0.2 is 0.3 say "Maths works: {0.1 + 0.2}"
+say "{2 + 3 * 4} {(2 + 3) * 4} {10 - (4 - 1)} {-5 + 1} {7 / 2} {1 / 3}"
+say "{1000000 * 1000000 * 100} {1 / 10000000} {power of 2 and 10} {remainder of -7 and 3}"
+
+set words to pieces of "pear,apple,fig" and ","
+sort words
+add "kiwi" to words
+remove "fig" from words
+remove item 1 from words
+set item 1 of words to "PEAR"
+say "{words} has {length of words}"
+if words contains "kiwi" and "team" contains "ea" say "found it"
+say joined of words and " + "
+say "{uppercase of "loud"} {lowercase of "QUIET"} {length of "héllo"} {swapped of "a-b-c" and "-" and "+"}"
+say "{clock of 90} {clock of 3725} {rounded of 2.5} {whole of -2.7} {root of 81} {rounded of sine of 90}"
+
+set tries to 0
+repeat 10 times
+    add 1 to tries
+    if tries is 4 leave the loop
+say "tries {tries}"
+for each n from 3 to 1 say "{n}..."
+while tries is more than 2 subtract 1 from tries
+say "tries {tries}"
+
+set done to no
+try
+    set tries to number of "abc"
+otherwise
+    set done to yes
+say "done: {done}"
+try say item 9 of words
+otherwise say "no item 9"
+try say 1 / (tries - 2)
+otherwise say "can't divide by zero"
+
+ask "Who are you?" into who
+say "Bye {who} \ $who ${who} `tick` 100%"
+set dice to random number from 1 to 6
+if dice is at least 1 and dice is at most 6 or dice is 99 say "good dice"
+wait 0.01 seconds
+stop
+say "never"

@@ -1,0 +1,36 @@
+note: a real Android app with a shopping list
+
+create app "Shopping" in purple
+create list items
+set bought to 0
+
+create page home
+    create title "My shopping"
+    create row
+        create textbox entry "What do you need?"
+        create button "Add"
+    if tapped button "Add"
+        if entry is ""
+            say "Type something first"
+        otherwise
+            add entry to items
+            set entry to ""
+    for each item in items
+        create card
+            create row
+                create text item
+                create button "Got it"
+                if tapped button "Got it"
+                    remove item from items
+                    add 1 to bought
+    create button "How am I doing?"
+    if tapped button "How am I doing?" go to progress
+
+create page progress
+    create title "Progress"
+    if bought is 0
+        create text "Nothing bought yet."
+    otherwise
+        create text "Things bought: {bought}"
+    create button "Back to my list"
+    if tapped button "Back to my list" go to home

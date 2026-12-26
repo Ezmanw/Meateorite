@@ -13,9 +13,9 @@
   const COLOURS = ["red", "orange", "yellow", "green", "blue", "purple", "pink", "white", "black", "grey", "brown"];
   const SHAPES = ["circle", "square"];
   const KEYS = [..."abcdefghijklmnopqrstuvwxyz0123456789", "space", "enter", "left", "right", "up", "down"];
-  const ACTIONS = ["create", "set", "add", "subtract", "move", "keep", "resize", "say", "show", "remove", "stop", "repeat", "every", "if"];
+  const ACTIONS = ["create", "set", "add", "subtract", "move", "keep", "resize", "say", "show", "remove", "stop", "go", "repeat", "every", "for", "if"];
   const FILLER = ["a", "an", "the"];
-  const RESERVED = new Set([...ACTIONS, ...FILLER, ...Object.keys(DIRECTIONS), "window", "from", "as", "in", "inside", "to", "by",
+  const RESERVED = new Set([...ACTIONS, ...FILLER, ...Object.keys(DIRECTIONS), "window", "each", "from", "as", "in", "inside", "to", "by",
     "is", "not", "more", "less", "than", "and", "or", "touches", "pressed", "tapped", "otherwise", "then",
     "times", "second", "seconds", "random", "number", "place", "note"]);
 
@@ -170,6 +170,9 @@
     }
     check() {
       const how = this.accept("pressed", "tapped");
+      if (how === "tapped" && this.accept("button")) {
+        return { is: "tappedButton", label: this.text('if tapped button "Add" add 1 to score') };
+      }
       if (how) {
         const key = this.text(`if ${how} "w" move left`).toLowerCase();
         if (!KEYS.includes(key)) this.fail(`there is no key called "${key}".${didYouMean(key, KEYS)}`);
@@ -213,7 +216,7 @@
     function make(reader, name, kind) {
       const before = made.get(name);
       if (before && before !== kind) {
-        reader.fail(`"${name}" can't be both a thing on the screen and a stored value. Pick a different name for one of them.`);
+        reader.fail(`"${name}" is already the name of something else. Pick a different name for one of them.`);
       }
       made.set(name, kind);
     }
@@ -234,10 +237,10 @@
     }
 
     // What to do: either the rest of this line, or the indented lines below it.
-    function body(reader, indent) {
+    function body(reader, indent, inside = true) {
       reader.accept(",", ":", "then");
-      if (!reader.done) return [step(reader, indent, true)];
-      if (at < rows.length && rows[at].indent > indent) return block(rows[at].indent, true);
+      if (!reader.done) return [step(reader, indent, inside)];
+      if (at < rows.length && rows[at].indent > indent) return block(rows[at].indent, inside);
       reader.fail("I don't know what to do here. Finish the line, or put the actions underneath with spaces in front.");
     }
 
@@ -263,6 +266,25 @@
             if (reader.accept("in")) window.colour = reader.choose(COLOURS);
             return window;
           }
+          if (inside === "page") return part(reader, indent);
+          const nextWord = reader.words[reader.at + 1];
+          const isThing = nextWord && nextWord.kind === "word" && ["as", "from", ...COLOURS].includes(nextWord.value);
+          if (!isThing && reader.accept("app")) {
+            const example = 'create app "Shopping" in purple';
+            const title = reader.text(example);
+            reader.expect("in", example);
+            return { do: "app", line, title, colour: reader.choose(COLOURS) };
+          }
+          if (!isThing && reader.accept("list")) {
+            const name = reader.name("create list items");
+            make(reader, name, "list");
+            return { do: "list", line, name };
+          }
+          if (!isThing && reader.accept("page")) {
+            const name = reader.name("create page home");
+            make(reader, name, "page");
+            return { do: "page", line, name, body: body(reader, indent, "page") };
+          }
           const example = 'create guy from "guy.png"';
           const name = reader.name(example);
           make(reader, name, "thing");
@@ -286,7 +308,8 @@
           const example = `${action} 1 ${link} score`;
           const value = reader.value();
           reader.expect(link, example);
-          return { do: "change", line, op: action === "add" ? "+" : "-", value, name: reader.useName("value", example) };
+          const name = reader.useName(action === "add" ? "value or list" : "value", example);
+          return { do: "change", line, op: action === "add" ? "+" : "-", value, name };
         }
         case "move": {
           // "move left" with no name moves the first thing that was created.
@@ -323,7 +346,25 @@
         case "say":
         case "show":
           return { do: action, line, value: reader.value() };
+        case "go": {
+          reader.expect("to", "go to home");
+          return { do: "go", line, name: reader.useName("page", "go to home") };
+        }
+        case "for": {
+          const example = "for each item in items";
+          reader.expect("each", example);
+          const name = reader.name(example);
+          make(reader, name, "value");
+          reader.expect("in", example);
+          const list = reader.useName("list", example);
+          return { do: "each", line, name, list, body: body(reader, indent, inside === "page" ? "page" : true) };
+        }
         case "remove":
+          if (reader.words.some(w => w.kind === "word" && w.value === "from")) {
+            const value = reader.value();
+            reader.expect("from", "remove item from items");
+            return { do: "take", line, value, name: reader.useName("list", "remove item from items") };
+          }
           return { do: "remove", line, name: reader.useName("thing", "remove coin") };
         case "stop":
           return { do: "stop", line };
@@ -340,14 +381,16 @@
         }
         case "if": {
           const check = reader.condition();
-          const then = body(reader, indent);
+          // In a page, an "if" chooses what to show, unless it waits for a button.
+          const place = inside === "page" && check.is !== "tappedButton" ? "page" : true;
+          const then = body(reader, indent, place);
           let otherwise = [];
           const row = rows[at];
           if (row && row.indent === indent && row.words[0].kind === "word" && row.words[0].value === "otherwise") {
             at++;
             const other = new LineReader(row.words, row.line, uses);
             other.accept("otherwise");
-            otherwise = body(other, indent);
+            otherwise = body(other, indent, place);
             other.finish();
           }
           return { do: "if", line, check, then, otherwise };
@@ -355,19 +398,37 @@
       }
     }
 
+    // One piece of a page: create text "Hello"
+    function part(reader, indent) {
+      const { line } = reader;
+      const kind = reader.choose(["title", "text", "button", "textbox", "card", "row"]);
+      if (kind === "title" || kind === "text") return { do: kind, line, value: reader.value() };
+      if (kind === "button") return { do: kind, line, label: reader.text('create button "Add"') };
+      if (kind === "textbox") {
+        const example = 'create textbox entry "What do you need?"';
+        const name = reader.name(example);
+        make(reader, name, "value");
+        return { do: kind, line, name, label: reader.text(example) };
+      }
+      return { do: kind, line, body: body(reader, indent, "page") };
+    }
+
     const steps = rows.length ? block(rows[0].indent, false) : [];
     if (at < rows.length) throw new Problem(rows[at].line, "this line has less space in front of it than the first line. Line them up.");
 
-    for (const { name, kind, line } of uses.sort((a, b) => a.line - b.line)) {
+    const howToMake = {
+      thing: name => `create ${name} from "${name}.png"`, list: name => `create list ${name}`,
+      page: name => `create page ${name}`, value: name => `set ${name} to 0`,
+    };
+    const described = { thing: "a thing on the screen", list: "a list", page: "a page", value: "a stored value" };
+    for (const { name, kind: wanted, line } of uses.sort((a, b) => a.line - b.line)) {
+      const kind = wanted === "value or list" ? (made.get(name) === "list" ? "list" : "value") : wanted;
       if (!made.has(name)) {
         const alike = [...made].filter(([, k]) => k === kind).map(([n]) => n);
-        const how = kind === "thing" ? `create ${name} from "${name}.png"` : `set ${name} to 0`;
-        throw new Problem(line, `I don't know what "${name}" is.${didYouMean(name, alike) || ` You can make it first with: ${how}`}`);
+        throw new Problem(line, `I don't know what "${name}" is.${didYouMean(name, alike) || ` You can make it first with: ${howToMake[kind](name)}`}`);
       }
       if (made.get(name) !== kind) {
-        throw new Problem(line, kind === "thing"
-          ? `"${name}" is a stored value, not a thing on the screen.`
-          : `"${name}" is a thing on the screen, so it has no number or text to use here.`);
+        throw new Problem(line, `"${name}" is ${described[made.get(name)]}, but this needs ${described[kind]}.`);
       }
     }
     return steps;
@@ -378,6 +439,7 @@
   // Returns [{ what, write }]. "write" is the line that takes control of it, or
   // "" when it is simply how Meateorite works.
   function filledIn(steps) {
+    if (steps.some(s => s.do === "app")) return []; // compose.js translates apps
     const all = [], checks = [], seen = new Set();
     (function walk(part) {
       if (!part || typeof part !== "object") return;
@@ -462,6 +524,8 @@
       this.rules = [];
       this.actions = 0;
       const steps = read(source);
+      const app = steps.find(s => ["app", "page", "list", "go", "each"].includes(s.do));
+      if (app) throw new Problem(app.line, "this is for making apps. Only games can be played here so far.");
       this.keys = keysIn(steps);
       for (const step of steps) {
         if (this.stopped) break;
@@ -640,7 +704,7 @@
     shown() { return this.labels.map(l => String(this.value(l.value, l.line))); }
   }
 
-  const api = { Game, Problem, read, filledIn, ACTIONS, KEYS, TICKS_PER_SECOND };
+  const api = { Game, Problem, read, filledIn, didYouMean, ACTIONS, KEYS, TICKS_PER_SECOND };
   if (typeof module !== "undefined") module.exports = api;
   else root.Meateorite = api;
 })(globalThis);
