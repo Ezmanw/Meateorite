@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meateorite</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; font: 16px/1.5 system-ui, sans-serif; background: #f6f3ee; color: #2a2522; }
+  header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
+  h1 { font-size: 22px; margin: 0 auto 0 0; }
+  button, label.button { font: inherit; padding: 7px 16px; border: 1px solid #b9aea2; border-radius: 6px; background: #fff; cursor: pointer; }
+  button:focus-visible, label.button:focus-within, textarea:focus-visible, canvas:focus-visible { outline: 3px solid #2f6fb3; outline-offset: 1px; }
+  #play { background: #a63a24; border-color: #a63a24; color: #fff; }
+  label.button input { position: absolute; opacity: 0; width: 1px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  @media (max-width: 850px) { main { grid-template-columns: minmax(0, 1fr); } }
+  textarea { width: 100%; height: 560px; padding: 14px; font: 15px/1.6 ui-monospace, monospace; border: 1px solid #b9aea2; border-radius: 6px; background: #fff; color: inherit; resize: vertical; }
+  h2 { font-size: 16px; margin: 0 0 6px; min-height: 24px; }
+  canvas { width: 100%; display: block; background: #cfe5d0; border-radius: 6px; }
+  #message { min-height: 28px; margin: 10px 0; font-size: 18px; white-space: pre-wrap; }
+  #message.problem { padding: 10px 14px; background: #fff; border: 1px solid #a63a24; border-radius: 6px; font-size: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Meateorite</h1>
+  <label class="button">Add picture<input id="picture" type="file" accept="image/*" multiple></label>
+  <button id="stop">Stop</button>
+  <button id="play">Play</button>
+</header>
+<main>
+  <textarea id="code" spellcheck="false" aria-label="Your program"></textarea>
+  <section>
+    <h2 id="title"></h2>
+    <canvas id="screen" width="640" height="400" tabindex="0" aria-label="Your game"></canvas>
+    <div id="message" role="status">Press Play to start.</div>
+  </section>
+</main>
+<script src="meateorite.js"></script>
+<script>
+const { Game, WIDTH, HEIGHT, SIZE, KEYS, TICKS_PER_SECOND } = Meateorite;
+const $ = id => document.getElementById(id);
+const code = $("code"), canvas = $("screen"), pen = canvas.getContext("2d");
+const added = new Map();     // pictures the person added: name -> address
+const pictures = new Map();  // loaded pictures: name -> image
+let game = null, last = 0, owed = 0;
+
+const starter = `note: walk around with W A S D and collect 5 coins
+
+create window "Coin Hunt"
+create guy from "guy.png"
+create coin as a yellow circle
+move coin to a random place
+
+set score to 0
+show "Coins: {score}"
+
+if pressed "w" move guy up
+if pressed "a" move guy left
+if pressed "s" move guy down
+if pressed "d" move guy right
+
+if guy touches coin
+    add 1 to score
+    move coin to a random place
+
+if score is 5
+    say "You win!"
+    stop
+`;
+code.value = localStorage.getItem("meateorite") ?? starter;
+code.addEventListener("input", () => localStorage.setItem("meateorite", code.value));
+code.addEventListener("keydown", e => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); play(); }
+});
+
+function picture(name) {
+  if (!pictures.has(name)) {
+    const image = new Image();
+    image.onerror = () => { image.missing = true; };
+    image.src = added.get(name) ?? "examples/" + encodeURIComponent(name);
+    pictures.set(name, image);
+  }
+  return pictures.get(name);
+}
+
+function tell(text, problem = false) {
+  if ($("message").textContent !== text) $("message").textContent = text;
+  $("message").classList.toggle("problem", problem);
+}
+
+function showProblem(error) {
+  game = null;
+  if (!(error instanceof Meateorite.Problem)) { tell("Something broke inside Meateorite itself. This is not your fault.", true); throw error; }
+  tell(error.message, true);
+  const lines = code.value.split("\n");
+  const start = lines.slice(0, error.line - 1).join("\n").length + (error.line > 1 ? 1 : 0);
+  code.focus();
+  code.setSelectionRange(start, start + lines[error.line - 1].length);
+}
+
+function draw() {
+  pen.clearRect(0, 0, WIDTH, HEIGHT);
+  const missing = [];
+  for (const t of game.things.values()) {
+    const left = t.x - SIZE / 2, top = t.y - SIZE / 2;
+    if (t.picture) {
+      const image = picture(t.picture);
+      if (image.complete && image.naturalWidth) { pen.drawImage(image, left, top, SIZE, SIZE); continue; }
+      if (!image.missing) continue;
+      missing.push(t.picture);
+      pen.strokeStyle = "#a63a24";
+      pen.strokeRect(left, top, SIZE, SIZE);
+      pen.fillStyle = "#2a2522"; pen.font = "13px system-ui"; pen.textAlign = "center";
+      pen.fillText(t.name, t.x, t.y + 4, SIZE);
+      continue;
+    }
+    pen.fillStyle = t.colour;
+    pen.beginPath();
+    if (t.shape === "circle") pen.arc(t.x, t.y, SIZE / 2, 0, Math.PI * 2);
+    else pen.rect(left, top, SIZE, SIZE);
+    pen.fill();
+  }
+  pen.fillStyle = "#2a2522"; pen.font = "bold 20px system-ui"; pen.textAlign = "left";
+  game.shown().forEach((text, i) => pen.fillText(text, 14, 30 + i * 26));
+  $("title").textContent = game.title;
+  tell(game.message || (missing.length ? `I can't find the picture "${missing[0]}". Use "Add picture" to give it to me.` : ""));
+}
+
+function play() {
+  try {
+    game = new Game(code.value);
+    last = performance.now(); owed = 0;
+    draw();
+    canvas.focus();
+  } catch (error) { showProblem(error); }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!game) return;
+  try {
+    owed = Math.min(owed + (now - last) / 1000 * TICKS_PER_SECOND, 10);
+    last = now;
+    while (owed >= 1) { game.tick(); owed--; }
+    draw();
+    if (game.stopped) game = null;
+  } catch (error) { showProblem(error); }
+}
+requestAnimationFrame(frame);
+
+function keyName(e) {
+  const key = e.key === " " ? "space" : e.key.toLowerCase().replace("arrow", "");
+  return KEYS.includes(key) ? key : null;
+}
+canvas.addEventListener("keydown", e => {
+  const key = keyName(e);
+  if (!game || !key || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault();
+  game.press(key);
+});
+addEventListener("keyup", e => { const key = keyName(e); if (game && key) game.release(key); });
+canvas.addEventListener("blur", () => game?.held.clear());
+
+$("play").onclick = play;
+$("stop").onclick = () => { game = null; tell("Stopped."); };
+$("picture").onchange = e => {
+  const names = [];
+  for (const file of e.target.files) {
+    URL.revokeObjectURL(added.get(file.name));
+    added.set(file.name, URL.createObjectURL(file));
+    pictures.delete(file.name);
+    names.push(`"${file.name}"`);
+  }
+  if (names.length) tell(`Added ${names.join(", ")}. Use it like this: create guy from ${names[0]}`);
+  e.target.value = "";
+};
+</script>
+</body>
+</html>

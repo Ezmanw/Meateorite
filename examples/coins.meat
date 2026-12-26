@@ -1,0 +1,22 @@
+note: walk around with W A S D and collect 5 coins
+
+create window "Coin Hunt"
+create guy from "guy.png"
+create coin as a yellow circle
+move coin to a random place
+
+set score to 0
+show "Coins: {score}"
+
+if pressed "w" move guy up
+if pressed "a" move guy left
+if pressed "s" move guy down
+if pressed "d" move guy right
+
+if guy touches coin
+    add 1 to score
+    move coin to a random place
+
+if score is 5
+    say "You win!"
+    stop
