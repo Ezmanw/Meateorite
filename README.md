@@ -68,7 +68,7 @@ project you can open in Android Studio.
 | `android.js` | Android projects |
 | `runtime/` | helper code that is copied into finished programs |
 | `player.js`, `index.html` | the web page |
-| `web-files.js` | made by `node bundle.js`; run that after changing `runtime/` or `examples/` |
+| `web-files.js` | made by `node bundle.js`; run that after changing `runtime/`, `examples/` or the booklet |
 
 Run the tests with `node --test tests/*.test.js`. They run the same program in
 every language installed on your computer and compare the answers.

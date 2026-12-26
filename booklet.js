@@ -3,7 +3,8 @@ const fs = require("node:fs"), path = require("node:path");
 const safe = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const words = t => safe(t).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/\*([^*\s][^*]*)\*/g, "<i>$1</i>");
 
-function toHtml(text) {
+// Just the words, for putting inside another page
+function toBody(text) {
   const out = [];
   let first = true;
   for (const part of text.split(/\n---\n/)) {
@@ -25,7 +26,9 @@ function toHtml(text) {
     }
     out.push("</section>");
   }
-  return `<!DOCTYPE html>
+  return out.join("\n");
+}
+const toHtml = text => `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Meateorite booklet</title>
 <style>
   :root { color-scheme: light; } * { box-sizing: border-box; }
@@ -39,9 +42,8 @@ function toHtml(text) {
   @page { size: A5; margin: 12mm 13mm; }
   @media print { body { padding: 0; font-size: 11px; line-height: 1.42; } pre { font-size: 9.5px; padding: 6px 10px; margin-bottom: 9px; } th, td { padding: 3.5px 8px 3.5px 0; } section { break-after: page; padding: 0; } section:last-child { break-after: auto; } h1 { font-size: 26px; } h2 { font-size: 18px; margin-top: 8px; } h3 { font-size: 14px; } }
 </style></head><body>
-${out.join("\n")}
+${toBody(text)}
 </body></html>
 `;
-}
-module.exports = { toHtml };
+module.exports = { toHtml, toBody };
 if (require.main === module) process.stdout.write(toHtml(fs.readFileSync(path.join(__dirname, "BOOKLET.md"), "utf8")));

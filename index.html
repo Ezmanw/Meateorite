@@ -21,7 +21,8 @@
   #problem { padding: 10px 14px; margin: 10px 0; background: #fff; border: 1px solid #a63a24; border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
   #problem[hidden] { display: none; }
   #other { margin-top: 28px; }
-  #other .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  #other .bar { margin-bottom: 10px; }
   #other h2 { margin: 0; font-size: 18px; }
   pre { margin: 0; padding: 14px; max-height: 560px; overflow: auto; background: #fff; border: 1px solid #b9aea2; border-radius: 6px; font: 14px/1.5 ui-monospace, monospace; }
   @media (max-width: 850px) {
@@ -32,6 +33,15 @@
     main { grid-template-columns: minmax(0, 1fr); gap: 12px; }
     #show { order: -1; scroll-margin-top: 68px; }
   }
+  #booklet { margin-top: 28px; max-width: 720px; scroll-margin-top: 76px; }
+  #booklet summary { font-size: 18px; font-weight: bold; cursor: pointer; min-height: 44px; }
+  #booklet h1 { font-size: 26px; color: #a63a24; margin: 28px 0 8px; }
+  #booklet h2 { font-size: 20px; margin: 24px 0 8px; }
+  #booklet h3 { font-size: 16px; margin: 18px 0 6px; }
+  #booklet pre { max-height: none; white-space: pre-wrap; margin-bottom: 12px; }
+  #booklet code { font: 0.92em ui-monospace, monospace; }
+  #booklet table { border-collapse: collapse; width: 100%; margin-bottom: 12px; }
+  #booklet th, #booklet td { text-align: left; vertical-align: top; padding: 6px 8px 6px 0; border-bottom: 1px solid #d8cfc3; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -43,7 +53,10 @@
 </header>
 <main>
   <section>
-    <select id="example" aria-label="Open an example"></select>
+    <div class="bar">
+      <select id="example" aria-label="Open an example"></select>
+      <button id="help" class="copy" type="button">Booklet</button>
+    </div>
     <textarea id="code" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" aria-label="Your program"></textarea>
   </section>
   <section id="show">
@@ -59,6 +72,10 @@
   </div>
   <pre id="translated" tabindex="0"></pre>
 </section>
+<details id="booklet">
+  <summary>Booklet: the whole language</summary>
+  <div id="pages"></div>
+</details>
 <script src="web-files.js"></script>
 <script src="language.js"></script>
 <script src="check.js"></script>
@@ -189,6 +206,8 @@ code.addEventListener("beforeinput", e => {
   lining = false;
 });
 
+$("pages").innerHTML = MeateoriteBooklet; // our own text, made by booklet.js
+$("help").onclick = () => { $("booklet").open = true; $("booklet").scrollIntoView(); };
 $("play").onclick = play;
 $("stop").onclick = () => stage.stop();
 $("file").onchange = e => {
