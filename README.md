@@ -16,6 +16,7 @@ if pressed "s" move guy down
 
 Open `index.html` in a web browser and press **Play**. There is nothing to
 install. Use **Add picture** for your own pictures.
+On a phone, buttons appear for the keys your game uses.
 
 ## Everything you can write
 

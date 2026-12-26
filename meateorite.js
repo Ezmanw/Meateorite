@@ -188,7 +188,8 @@
     const uses = [];
     const made = new Map(); // name -> "thing" or "value"
 
-    const rows = source.split(/\r?\n/).map((raw, i) => ({ raw, line: i + 1 }))
+    // Phones like to type curly quotes. They mean the same thing.
+    const rows = source.replace(/[“”„]/g, '"').split(/\r?\n/).map((raw, i) => ({ raw, line: i + 1 }))
       .filter(r => r.raw.trim() && !/^\s*note\b/i.test(r.raw))
       .map(r => ({
         line: r.line,
@@ -356,6 +357,15 @@
   const usesKeys = c => c.is === "pressed" || c.is === "tapped" ||
     ((c.is === "and" || c.is === "or") && (usesKeys(c.left) || usesKeys(c.right)));
 
+  // Every key the program listens for, so the page can offer buttons for them.
+  function keysIn(part, found = new Set()) {
+    if (part && typeof part === "object") {
+      if (part.is === "pressed" || part.is === "tapped") found.add(part.key);
+      Object.values(part).forEach(p => keysIn(p, found));
+    }
+    return found;
+  }
+
   class Game {
     constructor(source) {
       this.title = "";
@@ -369,7 +379,9 @@
       this.tapped = new Set();
       this.rules = [];
       this.actions = 0;
-      for (const step of read(source)) {
+      const steps = read(source);
+      this.keys = keysIn(steps);
+      for (const step of steps) {
         if (this.stopped) break;
         // An "if" or "every" at the left edge is a rule: it keeps being checked.
         if (step.do === "if") this.rules.push({ step, was: undefined });
@@ -510,7 +522,7 @@
     shown() { return this.labels.map(l => String(this.value(l.value, l.line))); }
   }
 
-  const api = { Game, Problem, read, WIDTH, HEIGHT, SIZE, KEYS, TICKS_PER_SECOND };
+  const api = { Game, Problem, read, ACTIONS, WIDTH, HEIGHT, SIZE, KEYS, TICKS_PER_SECOND };
   if (typeof module !== "undefined") module.exports = api;
   else root.Meateorite = api;
 })(globalThis);

@@ -28,6 +28,15 @@ test("things stay inside the window", () => {
   assert.equal(game.things.get("box").x, 24);
 });
 
+test("curly quotes from phones work", () => {
+  assert.deepEqual(said("say “Hello”"), ["Hello"]);
+});
+
+test("the game knows which keys it uses", () => {
+  const game = new Game('create box as a red square\nif pressed "w" move up\nif 1 is 1\n    if tapped "space" or pressed "a" move left');
+  assert.deepEqual([...game.keys], ["w", "space", "a"]);
+});
+
 test("maths", () => {
   assert.deepEqual(said("say 0.1 + 0.2\nsay 2 + 3 * 4\nsay (2 + 3) * 4\nsay -5 + 1"), ["0.3", "14", "20", "-4"]);
   assert.deepEqual(said('set score to 3\nadd 2 to score\nsubtract 1 from score\nsay "Got {score * 10}!"'), ["Got 40!"]);

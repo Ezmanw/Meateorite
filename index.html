@@ -4,22 +4,38 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Meateorite</title>
+<meta name="claude:search" content="Meateorite, a very simple programming language for people who have never seen code. Type plain sentences such as create guy from a picture or if pressed w move left, press Play, and a small 2D game runs beside the text. Works on phones with on-screen buttons. A plain code playground and beginner game maker.">
 <style>
+  :root { color-scheme: light; }
   * { box-sizing: border-box; }
   body { margin: 0; padding: 20px; font: 16px/1.5 system-ui, sans-serif; background: #f6f3ee; color: #2a2522; }
-  header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
+  header { position: sticky; top: 0; z-index: 1; padding: 10px 0; background: #f6f3ee; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
   h1 { font-size: 22px; margin: 0 auto 0 0; }
-  button, label.button { font: inherit; padding: 7px 16px; border: 1px solid #b9aea2; border-radius: 6px; background: #fff; cursor: pointer; }
+  button, label.button { font: inherit; color: inherit; min-height: 44px; padding: 8px 16px; border: 1px solid #b9aea2; border-radius: 6px; background: #fff; cursor: pointer; }
   button:focus-visible, label.button:focus-within, textarea:focus-visible, canvas:focus-visible { outline: 3px solid #2f6fb3; outline-offset: 1px; }
   #play { background: #a63a24; border-color: #a63a24; color: #fff; }
   label.button input { position: absolute; opacity: 0; width: 1px; }
   main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
-  @media (max-width: 850px) { main { grid-template-columns: minmax(0, 1fr); } }
-  textarea { width: 100%; height: 560px; padding: 14px; font: 15px/1.6 ui-monospace, monospace; border: 1px solid #b9aea2; border-radius: 6px; background: #fff; color: inherit; resize: vertical; }
+  textarea { width: 100%; height: 560px; padding: 14px; font: 16px/1.6 ui-monospace, monospace; border: 1px solid #b9aea2; border-radius: 6px; background: #fff; color: inherit; resize: vertical; }
   h2 { font-size: 16px; margin: 0 0 6px; min-height: 24px; }
   canvas { width: 100%; display: block; background: #cfe5d0; border-radius: 6px; }
   #message { min-height: 28px; margin: 10px 0; font-size: 18px; white-space: pre-wrap; }
   #message.problem { padding: 10px 14px; background: #fff; border: 1px solid #a63a24; border-radius: 6px; font-size: 16px; }
+  /* Buttons that stand in for the keyboard on phones and tablets */
+  #keys { display: none; justify-content: space-between; align-items: end; gap: 16px; margin-top: 12px; }
+  @media (any-pointer: coarse) { #keys { display: flex; } }
+  .pad { display: grid; grid-template-columns: repeat(3, 60px); gap: 6px; }
+  .others { display: flex; flex-wrap: wrap; gap: 6px; }
+  #keys button { min-width: 60px; height: 56px; padding: 0 10px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #keys button.down { background: #e3d9cc; }
+  @media (max-width: 850px) {
+    body { padding: 0 16px 24px; }
+    header { gap: 8px; margin-bottom: 8px; }
+    header h1 { font-size: 18px; }
+    button, label.button { padding: 8px 12px; }
+    main { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    section { order: -1; scroll-margin-top: 68px; }
+  }
 </style>
 </head>
 <body>
@@ -30,16 +46,17 @@
   <button id="play">Play</button>
 </header>
 <main>
-  <textarea id="code" spellcheck="false" aria-label="Your program"></textarea>
+  <textarea id="code" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" aria-label="Your program"></textarea>
   <section>
     <h2 id="title"></h2>
     <canvas id="screen" width="640" height="400" tabindex="0" aria-label="Your game"></canvas>
+    <div id="keys"></div>
     <div id="message" role="status">Press Play to start.</div>
   </section>
 </main>
 <script src="meateorite.js"></script>
 <script>
-const { Game, WIDTH, HEIGHT, SIZE, KEYS, TICKS_PER_SECOND } = Meateorite;
+const { Game, WIDTH, HEIGHT, SIZE, KEYS, ACTIONS, TICKS_PER_SECOND } = Meateorite;
 const $ = id => document.getElementById(id);
 const code = $("code"), canvas = $("screen"), pen = canvas.getContext("2d");
 const added = new Map();     // pictures the person added: name -> address
@@ -69,8 +86,34 @@ if score is 5
     say "You win!"
     stop
 `;
-code.value = localStorage.getItem("meateorite") ?? starter;
-code.addEventListener("input", () => localStorage.setItem("meateorite", code.value));
+// Remembers your program in this browser, where the browser allows it.
+code.value = starter;
+try { code.value = localStorage.getItem("meateorite") ?? starter; } catch {}
+code.addEventListener("input", () => { try { localStorage.setItem("meateorite", code.value); } catch {} });
+
+// Enter lines up the next line for you, and adds spaces after a line like "if guy touches coin".
+// Enter on an empty line goes back to the left edge.
+let lining = false;
+code.addEventListener("beforeinput", e => {
+  if (lining || e.inputType !== "insertLineBreak") return;
+  const at = code.selectionStart;
+  const start = code.value.lastIndexOf("\n", at - 1) + 1;
+  const line = code.value.slice(start, at);
+  let space = line.match(/^\s*/)[0];
+  const words = line.toLowerCase().replace(/["“”][^"“”]*["“”]/g, "").match(/[a-z]+/g) ?? [];
+  const opens = ["if", "otherwise", "repeat", "every"].includes(words[0]) && !words.slice(1).some(w => ACTIONS.includes(w));
+  if (!space && !opens) return;
+  e.preventDefault();
+  lining = true;
+  if (!line.trim()) {
+    code.setSelectionRange(start, code.selectionEnd);
+    document.execCommand("delete");
+  } else {
+    if (opens) space += "    ";
+    document.execCommand("insertText", false, "\n" + space);
+  }
+  lining = false;
+});
 code.addEventListener("keydown", e => {
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); play(); }
 });
@@ -93,8 +136,9 @@ function tell(text, problem = false) {
 function showProblem(error) {
   game = null;
   if (!(error instanceof Meateorite.Problem)) { tell("Something broke inside Meateorite itself. This is not your fault.", true); throw error; }
-  tell(error.message, true);
   const lines = code.value.split("\n");
+  tell(`${error.message}\n\n${lines[error.line - 1].trim()}`, true);
+  if (matchMedia("(pointer: coarse)").matches) return; // selecting would pop up the phone keyboard
   const start = lines.slice(0, error.line - 1).join("\n").length + (error.line > 1 ? 1 : 0);
   code.focus();
   code.setSelectionRange(start, start + lines[error.line - 1].length);
@@ -131,10 +175,41 @@ function draw() {
 function play() {
   try {
     game = new Game(code.value);
+    drawKeys(game.keys);
     last = performance.now(); owed = 0;
     draw();
-    canvas.focus();
+    canvas.focus({ preventScroll: true });
   } catch (error) { showProblem(error); }
+  if (innerWidth <= 850) document.querySelector("section").scrollIntoView();
+}
+
+const LABELS = { up: "↑", left: "←", down: "↓", right: "→" };
+const PADS = [["w", "a", "s", "d"], ["up", "left", "down", "right"]];
+const PLACES = ["1 / 2", "2 / 1", "2 / 2", "2 / 3"]; // row / column
+
+function drawKeys(keys) {
+  const button = (key, place = "") => {
+    const b = document.createElement("button");
+    b.textContent = LABELS[key] ?? (key.length === 1 ? key.toUpperCase() : key);
+    b.setAttribute("aria-label", key);
+    b.style.gridArea = place;
+    const up = () => { b.classList.remove("down"); game?.release(key); };
+    b.onpointerdown = e => { b.setPointerCapture(e.pointerId); b.classList.add("down"); game?.press(key); };
+    b.onpointerup = b.onpointercancel = b.onlostpointercapture = up;
+    b.onmousedown = b.oncontextmenu = e => e.preventDefault(); // keep the game focused, no long-press menu
+    return b;
+  };
+  const group = (name, buttons) => {
+    const div = document.createElement("div");
+    div.className = name;
+    div.append(...buttons);
+    return div;
+  };
+  const groups = PADS.filter(pad => pad.some(k => keys.has(k)))
+    .map(pad => group("pad", pad.flatMap((k, i) => keys.has(k) ? [button(k, PLACES[i])] : [])));
+  const others = [...keys].filter(k => !PADS.flat().includes(k));
+  if (others.length) groups.push(group("others", others.map(k => button(k))));
+  $("keys").replaceChildren(...groups);
 }
 
 function frame(now) {
