@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
-const { Game, Problem } = require("../meateorite.js");
+const { Game, Problem, read, filledIn } = require("../meateorite.js");
 
 const ticks = (game, n) => { for (let i = 0; i < n; i++) game.tick(); };
 const said = source => new Game(source).said;
@@ -23,9 +23,41 @@ test("the original idea works word for word", () => {
   assert.equal(guy.x, 308);
 });
 
-test("things stay inside the window", () => {
-  const game = new Game("create box as a red square\nmove box left by 9999");
-  assert.equal(game.things.get("box").x, 24);
+test("things only stop at the edge when the program says so", () => {
+  const x = source => new Game(source).things.get("box").x;
+  assert.equal(x("create box as a red square\nmove box left by 1000"), -680);
+  assert.equal(x("create box as a red square\nkeep box inside the window\nmove box left by 1000"), 24);
+  assert.equal(x("create box as a red square\nmove box left by 1000\nkeep box inside window\nresize box to 100"), 50);
+});
+
+test("window size and colour, and leaving out as and from", () => {
+  const game = new Game('create window "Hi" 300 by 200 in black\ncreate box red square\ncreate guy "guy.png"');
+  assert.deepEqual([game.title, game.width, game.height, game.colour], ["Hi", 300, 200, "black"]);
+  assert.equal(game.things.get("box").x, 150);
+  assert.equal(game.things.get("guy").picture, "guy.png");
+});
+
+test("the listed middle matches your window size", () => {
+  const list = filledIn(read('create window "Hi" 300 by 200 in white\ncreate box red square'));
+  assert.ok(list.some(i => i.write === "move box to 150, 100"));
+});
+
+test("size changes what touches", () => {
+  const source = "create big as a red square\ncreate dot as a blue circle\nmove dot to 400, 200\n";
+  const rule = '\nif big touches dot say "yes"';
+  const small = new Game(source + rule), large = new Game(source + "resize big to 200" + rule);
+  small.tick(); large.tick();
+  assert.deepEqual([small.said, large.said], [[], ["yes"]]);
+});
+
+test("everything left out is listed, and writing it changes nothing but the list", () => {
+  const short = 'create guy "guy.png"\nif pressed "w" move guy left';
+  const lines = filledIn(read(short)).map(i => i.write).filter(Boolean);
+  assert.deepEqual(lines, ['create window "My Game" 640 by 400 in white', "move guy to 320, 200", "resize guy to 48", "move guy left by 4", "keep guy inside window"]);
+  const full = `${lines[0]}\ncreate guy "guy.png"\n${lines[1]}\n${lines[2]}\nif pressed "w" ${lines[3]}`;
+  assert.deepEqual(filledIn(read(full)).map(i => i.write).filter(Boolean), [lines[4]]);
+  const [a, b] = [short, full].map(source => { const g = new Game(source); g.press("w"); ticks(g, 9); return [g.width, g.height, g.colour, g.things.get("guy")]; });
+  assert.deepEqual(a, b);
 });
 
 test("curly quotes from phones work", () => {
@@ -77,6 +109,8 @@ test("the web page starts with the coin example", () => {
 
 test("problems are explained", () => {
   problem("create guy as a red circle\nmove gyu left", /Line 2: I don't know what "gyu" is\. Did you mean "guy"\?/);
+  problem("create box red square\ncreate window", /window first/);
+  problem("create box red square\nresize box to 0", /from 1 to 2000/);
   problem("mvoe left", /Did you mean "move"/);
   problem('if pressed "spcae" stop', /Did you mean "space"/);
   problem('say "hello', /never ends/);

@@ -23,12 +23,15 @@ On a phone, buttons appear for the keys your game uses.
 | Write this | What happens |
 | --- | --- |
 | `create window "My Game"` | Names your game |
+| `create window "My Game" 640 by 400 in white` | Also picks its size and colour |
 | `create guy from "guy.png"` | Puts a picture on the screen |
 | `create coin as a yellow circle` | Puts a shape on the screen (`circle` or `square`) |
 | `move guy left` | Moves a little: `left`, `right`, `up` or `down` |
 | `move guy left by 50` | Moves further |
 | `move guy to 100, 200` | Goes to a spot: 100 across, 200 down |
 | `move coin to a random place` | Goes anywhere |
+| `keep guy inside window` | Stops it at the edges. Without this it can walk off |
+| `resize guy to 100` | Makes it bigger or smaller |
 | `remove coin` | Takes it off the screen |
 | `set score to 0` | Remembers something |
 | `add 1 to score` / `subtract 1 from score` | Changes a number |
@@ -59,6 +62,12 @@ if guy touches coin
     move coin to a random place
 ```
 
+## Nothing is hidden
+
+When your program leaves something out, Meateorite has to decide it. Under the
+editor, **What you didn't say** lists every one of those decisions, with the line
+to write if you want to decide it yourself.
+
 ## Good to know
 
 - `if` lines at the left edge are rules. They are checked the whole time the
@@ -67,9 +76,12 @@ if guy touches coin
 - `a`, `an` and `the` are ignored, so write them wherever they sound right.
 - Capital letters don't matter, except inside quotes.
 - `move left` without a name moves the first thing you created.
-- The window is 640 across and 400 down.
+- `as` and `from` can be left out: `create coin yellow circle`.
 
 ## For people working on Meateorite
 
 `meateorite.js` is the language and `index.html` is the editor and screen.
+A rule for changing the language: if it decides something the program didn't say,
+add that to `filledIn` so the person can see it.
+
 Run the tests with `node --test tests/*.test.js`.

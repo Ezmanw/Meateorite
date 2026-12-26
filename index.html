@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Meateorite</title>
-<meta name="claude:search" content="Meateorite, a very simple programming language for people who have never seen code. Type plain sentences such as create guy from a picture or if pressed w move left, press Play, and a small 2D game runs beside the text. Works on phones with on-screen buttons. A plain code playground and beginner game maker.">
+<meta name="claude:search" content="Meateorite, a very simple programming language for people who have never seen code. Type plain sentences such as create guy from a picture or if pressed w move left, press Play, and a small 2D game runs beside the text. A list below the program shows every default the program relies on. Works on phones with on-screen buttons. A plain code playground and beginner game maker.">
 <style>
   :root { color-scheme: light; }
   * { box-sizing: border-box; }
@@ -18,9 +18,14 @@
   main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
   textarea { width: 100%; height: 560px; padding: 14px; font: 16px/1.6 ui-monospace, monospace; border: 1px solid #b9aea2; border-radius: 6px; background: #fff; color: inherit; resize: vertical; }
   h2 { font-size: 16px; margin: 0 0 6px; min-height: 24px; }
-  canvas { width: 100%; display: block; background: #cfe5d0; border-radius: 6px; }
+  canvas { width: 100%; max-height: 75vh; object-fit: contain; display: block; border: 1px solid #b9aea2; border-radius: 6px; }
   #message { min-height: 28px; margin: 10px 0; font-size: 18px; white-space: pre-wrap; }
   #message.problem { padding: 10px 14px; background: #fff; border: 1px solid #a63a24; border-radius: 6px; font-size: 16px; }
+  #filled { margin-top: 24px; max-width: 760px; }
+  #filled p { margin: 0 0 8px; }
+  #filled ul { margin: 0; padding: 0; list-style: none; }
+  #filled li { padding: 10px 0; border-top: 1px solid #d8cfc3; }
+  #filled code { display: block; font: 15px/1.5 ui-monospace, monospace; color: #8a2e1b; overflow-wrap: anywhere; }
   /* Buttons that stand in for the keyboard on phones and tablets */
   #keys { display: none; justify-content: space-between; align-items: end; gap: 16px; margin-top: 12px; }
   @media (any-pointer: coarse) { #keys { display: flex; } }
@@ -54,9 +59,14 @@
     <div id="message" role="status">Press Play to start.</div>
   </section>
 </main>
+<div id="filled">
+  <h2>What you didn't say</h2>
+  <p>Your program leaves these things out, so Meateorite decides them. Where there is a line in red, write it yourself and change it.</p>
+  <ul id="list"></ul>
+</div>
 <script src="meateorite.js"></script>
 <script>
-const { Game, WIDTH, HEIGHT, SIZE, KEYS, ACTIONS, TICKS_PER_SECOND } = Meateorite;
+const { Game, read, filledIn, KEYS, ACTIONS, TICKS_PER_SECOND } = Meateorite;
 const $ = id => document.getElementById(id);
 const code = $("code"), canvas = $("screen"), pen = canvas.getContext("2d");
 const added = new Map();     // pictures the person added: name -> address
@@ -77,6 +87,7 @@ if pressed "w" move guy up
 if pressed "a" move guy left
 if pressed "s" move guy down
 if pressed "d" move guy right
+keep guy inside window
 
 if guy touches coin
     add 1 to score
@@ -118,6 +129,24 @@ code.addEventListener("keydown", e => {
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); play(); }
 });
 
+// Keeps "What you didn't say" matching the program as you type.
+function listFilledIn() {
+  let items;
+  try { items = filledIn(read(code.value)); } catch { return; } // half-typed line: keep the last list
+  $("list").replaceChildren(...items.map(({ what, write }) => {
+    const item = document.createElement("li");
+    item.append(what);
+    if (write) {
+      const line = document.createElement("code");
+      line.textContent = write;
+      item.append(line);
+    }
+    return item;
+  }));
+}
+code.addEventListener("input", listFilledIn);
+listFilledIn();
+
 function picture(name) {
   if (!pictures.has(name)) {
     const image = new Image();
@@ -145,28 +174,31 @@ function showProblem(error) {
 }
 
 function draw() {
-  pen.clearRect(0, 0, WIDTH, HEIGHT);
+  if (canvas.width !== game.width) canvas.width = game.width;
+  if (canvas.height !== game.height) canvas.height = game.height;
+  pen.fillStyle = game.colour;
+  pen.fillRect(0, 0, game.width, game.height);
   const missing = [];
   for (const t of game.things.values()) {
-    const left = t.x - SIZE / 2, top = t.y - SIZE / 2;
+    const { size } = t, left = t.x - size / 2, top = t.y - size / 2;
     if (t.picture) {
       const image = picture(t.picture);
-      if (image.complete && image.naturalWidth) { pen.drawImage(image, left, top, SIZE, SIZE); continue; }
+      if (image.complete && image.naturalWidth) { pen.drawImage(image, left, top, size, size); continue; }
       if (!image.missing) continue;
       missing.push(t.picture);
       pen.strokeStyle = "#a63a24";
-      pen.strokeRect(left, top, SIZE, SIZE);
+      pen.strokeRect(left, top, size, size);
       pen.fillStyle = "#2a2522"; pen.font = "13px system-ui"; pen.textAlign = "center";
-      pen.fillText(t.name, t.x, t.y + 4, SIZE);
+      pen.fillText(t.name, t.x, t.y + 4, size);
       continue;
     }
     pen.fillStyle = t.colour;
     pen.beginPath();
-    if (t.shape === "circle") pen.arc(t.x, t.y, SIZE / 2, 0, Math.PI * 2);
-    else pen.rect(left, top, SIZE, SIZE);
+    if (t.shape === "circle") pen.arc(t.x, t.y, size / 2, 0, Math.PI * 2);
+    else pen.rect(left, top, size, size);
     pen.fill();
   }
-  pen.fillStyle = "#2a2522"; pen.font = "bold 20px system-ui"; pen.textAlign = "left";
+  pen.fillStyle = game.colour === "black" ? "white" : "#2a2522"; pen.font = "bold 20px system-ui"; pen.textAlign = "left";
   game.shown().forEach((text, i) => pen.fillText(text, 14, 30 + i * 26));
   $("title").textContent = game.title;
   tell(game.message || (missing.length ? `I can't find the picture "${missing[0]}". Use "Add picture" to give it to me.` : ""));

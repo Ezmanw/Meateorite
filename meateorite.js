@@ -4,15 +4,18 @@
 (function (root) {
   "use strict";
 
-  const WIDTH = 640, HEIGHT = 400, SIZE = 48, STEP = 4, TICKS_PER_SECOND = 60;
+  // Everything the language decides when a program doesn't say. Each one must also
+  // appear in filledIn() below, so nothing is hidden from the person writing.
+  const WIDTH = 640, HEIGHT = 400, BACKGROUND = "white", SIZE = 48, STEP = 4;
+  const TICKS_PER_SECOND = 60, BIGGEST = 2000;
   const MAX_ACTIONS_PER_TICK = 100000;
   const DIRECTIONS = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
   const COLOURS = ["red", "orange", "yellow", "green", "blue", "purple", "pink", "white", "black", "grey", "brown"];
   const SHAPES = ["circle", "square"];
   const KEYS = [..."abcdefghijklmnopqrstuvwxyz0123456789", "space", "enter", "left", "right", "up", "down"];
-  const ACTIONS = ["create", "set", "add", "subtract", "move", "say", "show", "remove", "stop", "repeat", "every", "if"];
+  const ACTIONS = ["create", "set", "add", "subtract", "move", "keep", "resize", "say", "show", "remove", "stop", "repeat", "every", "if"];
   const FILLER = ["a", "an", "the"];
-  const RESERVED = new Set([...ACTIONS, ...FILLER, ...Object.keys(DIRECTIONS), "window", "from", "as", "to", "by",
+  const RESERVED = new Set([...ACTIONS, ...FILLER, ...Object.keys(DIRECTIONS), "window", "from", "as", "in", "inside", "to", "by",
     "is", "not", "more", "less", "than", "and", "or", "touches", "pressed", "tapped", "otherwise", "then",
     "times", "second", "seconds", "random", "number", "place", "note"]);
 
@@ -95,6 +98,14 @@
       if (RESERVED.has(word)) this.fail(`"${word}" already means something to me, so it can't be a name here. Try: ${example}`);
       this.at++;
       return word;
+    }
+    choose(choices) {
+      const found = this.accept(...choices);
+      if (!found) {
+        const hint = this.done ? "" : didYouMean(String(this.next.value), choices);
+        this.fail(`I expected one of these: ${choices.join(", ")}, but ${this.describe()}.${hint}`);
+      }
+      return found;
     }
     useName(kind, example) {
       const name = this.name(example);
@@ -242,24 +253,25 @@
       switch (action) {
         case "create": {
           if (reader.accept("window")) {
-            return { do: "window", line, title: !reader.done && reader.next.kind === "text" ? reader.text() : "" };
+            const window = { do: "window", line, title: "", width: null, height: null, colour: null };
+            if (!reader.done && reader.next.kind === "text") window.title = reader.text();
+            if (!reader.done && !reader.peek("in")) {
+              window.width = reader.value();
+              reader.expect("by", 'create window "My Game" 640 by 400');
+              window.height = reader.value();
+            }
+            if (reader.accept("in")) window.colour = reader.choose(COLOURS);
+            return window;
           }
           const example = 'create guy from "guy.png"';
           const name = reader.name(example);
           make(reader, name, "thing");
-          if (reader.accept("from")) return { do: "create", line, name, picture: reader.text(example) };
-          if (!reader.accept("as")) {
+          // "from" and "as" can be left out: create guy "guy.png", create coin yellow circle
+          if (reader.accept("from") || reader.next?.kind === "text") return { do: "create", line, name, picture: reader.text(example) };
+          if (!reader.accept("as") && !reader.peek(...COLOURS)) {
             reader.fail(`I need to know what ${name} looks like. Try: create ${name} from "${name}.png" or: create ${name} as a yellow circle`);
           }
-          const pick = choices => {
-            const found = reader.accept(...choices);
-            if (!found) {
-              const hint = reader.done ? "" : didYouMean(String(reader.next.value), choices);
-              reader.fail(`I expected one of these: ${choices.join(", ")}, but ${reader.describe()}.${hint}`);
-            }
-            return found;
-          };
-          return { do: "create", line, name, colour: pick(COLOURS), shape: pick(SHAPES) };
+          return { do: "create", line, name, colour: reader.choose(COLOURS), shape: reader.choose(SHAPES) };
         }
         case "set": {
           const example = "set score to 0";
@@ -295,6 +307,18 @@
             reader.fail(`I don't know where to move. Say left, right, up or down.${hint}`);
           }
           return { do: "move", line, name, direction, by: reader.accept("by") ? reader.value() : null };
+        }
+        case "keep": {
+          const example = "keep guy inside window";
+          const name = reader.useName("thing", example);
+          reader.expect("inside", example); reader.expect("window", example);
+          return { do: "keep", line, name };
+        }
+        case "resize": {
+          const example = "resize guy to 100";
+          const name = reader.useName("thing", example);
+          reader.expect("to", example);
+          return { do: "resize", line, name, size: reader.value() };
         }
         case "say":
         case "show":
@@ -349,6 +373,60 @@
     return steps;
   }
 
+  // ---------- Surfacing: what the program relies on without saying so ----------
+
+  // Returns [{ what, write }]. "write" is the line that takes control of it, or
+  // "" when it is simply how Meateorite works.
+  function filledIn(steps) {
+    const all = [], checks = [], seen = new Set();
+    (function walk(part) {
+      if (!part || typeof part !== "object") return;
+      if (part.do) all.push(part);
+      if (part.is) { checks.push(part); seen.add(part.is); }
+      Object.values(part).forEach(walk);
+    })(steps);
+    const doing = (action, name) => all.filter(s => s.do === action && (name === undefined || s.name === name));
+    const list = [];
+    const tell = (what, write = "") => list.push({ what, write });
+
+    const window = doing("window")[0];
+    if (!window?.width || !window?.colour) {
+      const missing = [!window?.width && `${WIDTH} across and ${HEIGHT} down`, !window?.colour && BACKGROUND].filter(Boolean);
+      const size = window?.width ? "(your size)" : `${WIDTH} by ${HEIGHT}`;
+      tell(`The window is ${missing.join(", and ")}.`, `create window "${window?.title || "My Game"}" ${size} in ${window?.colour ?? BACKGROUND}`);
+    }
+
+    const middle = (length, usual) => !length ? usual / 2 : length.is === "number" ? length.value / 2 : "(half your size)";
+    const names = [...new Set(doing("create").map(s => s.name))];
+    const nameless = doing("move", null);
+    names.forEach((name, i) => {
+      // A move with no name usually means the first thing.
+      const moves = [...doing("move", name), ...(i === 0 ? nameless : [])];
+      const jumps = [...doing("moveTo", name), ...doing("moveRandom", name)];
+      if (!steps.some(s => jumps.includes(s))) tell(`${name} starts in the middle of the window.`, `move ${name} to ${middle(window?.width, WIDTH)}, ${middle(window?.height, HEIGHT)}`);
+      if (!doing("resize", name).length) tell(`${name} is ${SIZE} across and ${SIZE} down.`, `resize ${name} to ${SIZE}`);
+      const plain = moves.find(s => !s.by);
+      if (plain) tell(`${name} moves ${STEP} at a time.`, `move ${name} ${plain.direction} by ${STEP}`);
+      if (moves.length && !doing("keep", name).length) tell(`Nothing stops ${name} at the edge of the window.`, `keep ${name} inside window`);
+    });
+    if (nameless.length) tell('"move" without a name moves the first thing you created.', `move ${names[0] ?? "guy"} ${nameless[0].direction}`);
+
+    if (seen.has("pressed")) tell(`"pressed" acts ${TICKS_PER_SECOND} times a second while the key is down.`);
+    if (seen.has("tapped")) tell('"tapped" acts once each time the key goes down.');
+    const rules = steps.filter(s => s.do === "if");
+    if (rules.length) tell('An "if" at the left edge is checked all the time, not just once.');
+    if (rules.some(s => !usesKeys(s.check))) tell('An "if" that isn\'t about keys acts once each time it becomes true. Its "otherwise" acts once each time it stops being true, and at the start if it isn\'t true yet.');
+    if (seen.has("touches")) tell("Two things touch when the squares around them overlap, even for circles.");
+    if (doing("moveRandom").length) tell("A random place is always fully inside the window.");
+    if (names.length > 1) tell("Things created later are drawn on top.");
+    if (doing("show").length) tell('"show" goes in the top left corner, one line under another.');
+    if (doing("say").length) tell('"say" goes under the game, and replaces the last thing said.');
+    if (seen.has("random")) tell("A random number is always a whole number, and can be either end.");
+    if (seen.has("maths") || doing("change").length) tell("Long answers in maths are rounded to 12 digits.");
+    tell('"a", "an" and "the" are skipped, and capital letters don\'t matter outside quotes.');
+    return list;
+  }
+
   // ---------- Doing: running the steps ----------
 
   // Hides computer rounding noise, so 0.1 + 0.2 is 0.3
@@ -369,6 +447,10 @@
   class Game {
     constructor(source) {
       this.title = "";
+      this.width = WIDTH;
+      this.height = HEIGHT;
+      this.colour = BACKGROUND;
+      this.kept = new Set(); // things that must stay inside the window
       this.things = new Map();
       this.values = new Map();
       this.labels = [];   // "show" lines: always up to date
@@ -454,7 +536,9 @@
         case "tapped": return this.tapped.has(c.key);
         case "touches": {
           const a = this.things.get(c.a), b = this.things.get(c.b);
-          return !!a && !!b && Math.abs(a.x - b.x) < SIZE && Math.abs(a.y - b.y) < SIZE;
+          if (!a || !b) return false;
+          const reach = (a.size + b.size) / 2;
+          return Math.abs(a.x - b.x) < reach && Math.abs(a.y - b.y) < reach;
         }
         case "compare": {
           if (c.compare === "more") return this.number(c.left, line) > this.number(c.right, line);
@@ -472,17 +556,34 @@
     }
 
     place(thing, x, y) {
-      thing.x = Math.max(SIZE / 2, Math.min(WIDTH - SIZE / 2, x));
-      thing.y = Math.max(SIZE / 2, Math.min(HEIGHT - SIZE / 2, y));
+      const half = thing.size / 2;
+      const inside = (at, end) => Math.max(half, Math.min(end - half, at));
+      const keep = this.kept.has(thing.name);
+      thing.x = keep ? inside(x, this.width) : x;
+      thing.y = keep ? inside(y, this.height) : y;
+    }
+
+    measure(v, line) {
+      const size = this.number(v, line);
+      if (size < 1 || size > BIGGEST) throw new Problem(line, `sizes have to be from 1 to ${BIGGEST}.`);
+      return size;
     }
 
     run(step) {
       const { line } = step;
       if (++this.actions > MAX_ACTIONS_PER_TICK) throw new Problem(line, "this is repeating too many times. Try a smaller number.");
       switch (step.do) {
-        case "window": this.title = step.title; break;
+        case "window":
+          if (this.things.size) throw new Problem(line, "create the window first, before the things that go in it.");
+          this.title = step.title;
+          if (step.width) {
+            this.width = Math.round(this.measure(step.width, line));
+            this.height = Math.round(this.measure(step.height, line));
+          }
+          if (step.colour) this.colour = step.colour;
+          break;
         case "create":
-          this.things.set(step.name, { name: step.name, picture: step.picture, colour: step.colour, shape: step.shape, x: WIDTH / 2, y: HEIGHT / 2 });
+          this.things.set(step.name, { name: step.name, picture: step.picture, colour: step.colour, shape: step.shape, size: SIZE, x: this.width / 2, y: this.height / 2 });
           break;
         case "set": this.values.set(step.name, this.value(step.value, line)); break;
         case "change": {
@@ -498,7 +599,24 @@
           break;
         }
         case "moveTo": this.place(this.thing(step.name, line), this.number(step.x, line), this.number(step.y, line)); break;
-        case "moveRandom": this.place(this.thing(step.name, line), Math.random() * WIDTH, Math.random() * HEIGHT); break;
+        case "moveRandom": {
+          const thing = this.thing(step.name, line);
+          const spot = length => thing.size / 2 + Math.random() * Math.max(0, length - thing.size);
+          this.place(thing, spot(this.width), spot(this.height));
+          break;
+        }
+        case "keep": {
+          const thing = this.thing(step.name, line);
+          this.kept.add(step.name);
+          this.place(thing, thing.x, thing.y);
+          break;
+        }
+        case "resize": {
+          const thing = this.thing(step.name, line);
+          thing.size = this.measure(step.size, line);
+          this.place(thing, thing.x, thing.y);
+          break;
+        }
         case "say":
           this.message = String(this.value(step.value, line));
           this.said.push(this.message);
@@ -522,7 +640,7 @@
     shown() { return this.labels.map(l => String(this.value(l.value, l.line))); }
   }
 
-  const api = { Game, Problem, read, ACTIONS, WIDTH, HEIGHT, SIZE, KEYS, TICKS_PER_SECOND };
+  const api = { Game, Problem, read, filledIn, ACTIONS, KEYS, TICKS_PER_SECOND };
   if (typeof module !== "undefined") module.exports = api;
   else root.Meateorite = api;
 })(globalThis);

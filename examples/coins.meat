@@ -12,6 +12,7 @@ if pressed "w" move guy up
 if pressed "a" move guy left
 if pressed "s" move guy down
 if pressed "d" move guy right
+keep guy inside window
 
 if guy touches coin
     add 1 to score
