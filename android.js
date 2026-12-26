@@ -158,7 +158,7 @@ class Compose extends Kotlin {
         ...this.globals.flatMap(g => this.observed(g))]), "",
       ...(functions.length ? ["// The actions you made with \"to\".", ...this.wrap("object Actions {", functions), ""] : []),
       "// Runs once, when the app starts.", ...this.wrap("fun startProgram() {", [`Pages.open.add(${this.quote(first)})`, ...setup, ...rules]), "",
-      `val tabs = ${tabs}`, "",
+      `val tabs: List<Tab> = ${tabs}`, "",
       "@Composable", ...this.wrap("fun AppPages() {", [
         ...this.wrap("PageSwitcher { page ->", this.wrap("when (page) {", [...program.pages.keys()].map(p => `${this.quote(p)} -> ${capital(this.safe(p))}Page()`))),
         ...(program.popups.size ? this.wrap("for (popup in Pages.popups.toList()) when (popup) {", [...program.popups.keys()].map(p => `${this.quote(p)} -> ${capital(this.safe(p))}Popup()`)) : [])]), "",

@@ -5,7 +5,7 @@ create guy from "guy.png" at 320, 200 size 40
 keep guy inside window
 
 set score to 0
-set speed_up to 60
+set speed to 60
 show "Score: {score}  Enemies: {length of enemies}" at 16, 12 size 18 in white
 
 if pressed "w" move guy up at 200 speed
@@ -17,7 +17,7 @@ every 1.5 seconds
     if length of enemies is less than 12
         create enemy as red square at random place size 26 in enemies
         if enemy touches guy remove enemy
-    add 2 to speed_up
+    add 2 to speed
 
 if tapped mouse
     create bullet as yellow circle at guy size 10 in bullets
@@ -26,7 +26,7 @@ if tapped mouse
 always
     for each enemy in enemies
         point enemy towards guy
-        move enemy towards guy at speed_up speed
+        move enemy towards guy at speed speed
     for each bullet in bullets
         move bullet forward at 500 speed
         if bullet touches edge remove bullet

@@ -100,6 +100,7 @@
       const sym = find(name, ctx);
       if (!sym) {
         if (groups.has(name)) throw new Problem(line, `"${name}" is a group of things. You can write: for each ${groups.get(name).name} in ${name}`);
+        if (name in FUNCTIONS) throw new Problem(line, `"${name}" needs "of" after it. Try: ${FUNCTIONS[name].example}`);
         throw new Problem(line, `I don't know what "${name}" is.${didYouMean(name, allNames(ctx)) || ` Give it a value first: set ${name} to 0`}`);
       }
       if (sym.is === "thing") throw new Problem(line, `"${name}" is a thing on the screen, so it isn't a number or text. You can write: x of ${name}`);
@@ -182,8 +183,10 @@
         return true;
       });
     }
+    const owners = field => [...program.fields].filter(([, fields]) => fields.has(field)).map(([name]) => name);
     function field(v, ctx, line) {
-      if ((v.field === "x" || v.field === "y") && v.of.is === "name") {
+      const isThing = v.of.is === "name" && (v.of.name === "mouse" || find(v.of.name, ctx)?.is === "thing" || !owners(v.field).length);
+      if ((v.field === "x" || v.field === "y") && isThing) {
         if (v.of.name === "mouse") v.of = { is: "mouse" }; else v.sym = thingName(v.of.name, line, ctx);
         v.type = NUMBER;
         if (kind !== "game") throw new Problem(line, `"${v.field} of" is for games.`);
@@ -191,16 +194,16 @@
       }
       value(v.of, ctx, line);
       v.type = unknown();
-      const owners = [...program.fields].filter(([, fields]) => fields.has(v.field)).map(([name]) => name);
-      if (!owners.length) {
+      const having = owners(v.field);
+      if (!having.length) {
         const all = [...program.fields.values()].flatMap(f => [...f.keys()]);
         throw new Problem(line, `nothing has a "${v.field}".${didYouMean(v.field, [...all, ...Object.keys(FUNCTIONS), ...functions.keys()]) || ` You can describe it: kind person has ${v.field}`}`);
       }
       later.push(() => {
         let t = real(v.of.type);
         if (t.k === "?") {
-          if (owners.length > 1) return false;
-          same(t, record(owners[0]));
+          if (having.length > 1) return false;
+          same(t, record(having[0]));
           t = real(t);
         }
         if (t.k !== "record" || !program.fields.get(t.name).has(v.field)) throw new Problem(line, `this is ${describe(t)}, and that has no "${v.field}".`);

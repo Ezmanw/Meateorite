@@ -9,7 +9,9 @@
   const runtime = name => node ? require("node:fs").readFileSync(require("node:path").join(__dirname, "runtime", name), "utf8") : root.MeateoriteRuntimes[name];
 
   const capital = name => name[0].toUpperCase() + name.slice(1);
-  const words = text => new Set(text.split(/\s+/));
+  // The names of the helpers in runtime/. A person's own names have to stay out of their way.
+  const HELPERS = "show same divide random now check item place add drop equal remove sort contains every times each length uppercase lowercase number pieces joined swapped clock rounded whole root remainder power bigger smaller sine cosine wait say ask get stop plain fail";
+  const words = text => new Set(`${HELPERS} ${text}`.split(/\s+/));
 
   class Translator {
     constructor(program) {

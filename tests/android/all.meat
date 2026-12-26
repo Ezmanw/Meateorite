@@ -1,0 +1,104 @@
+note: uses the app words the timer doesn't, to check they all become real Android code
+create app "All & <Everything>" in blue with calm motion
+use dark theme
+use icon star
+
+kind pal has name and age and tags
+kind note_card has owner and words
+
+set pals to list of new pal with "Ana" and 30 and list of "red", "blue"
+create list cards
+set best to new pal with "Bo" and 9 and list of "x"
+set name to ""
+set webpage to ""
+set photo to "guy.png"
+set loud to no
+set mood to "Happy"
+set speed_now to 5
+set n to 1.5
+set time to 0
+set class to "class"
+remember pals
+remember cards
+remember best
+remember n
+add new note_card with best and "hello" to cards
+
+to find older of someone and years
+    if years is less than 0
+        give back 0
+    otherwise
+        give back age of someone + years
+
+to download address
+    try
+        get address into webpage
+        set size_of_it to length of webpage
+        say "Got {size_of_it} letters"
+    otherwise
+        say "No internet"
+    wait 1 seconds
+    for each word_part in pieces of "a,b" and ","
+        if word_part is "b" leave the loop
+        say word_part
+
+every 1 seconds set time to now
+if n is more than 5 say "big" 
+if loud is yes and mood is not "Sad"
+    say "loud"
+otherwise
+    say "quiet"
+
+create page home
+    create title "Hello {name}"
+    create line
+    create loading
+    create picture photo size 80
+    create bar at n out of 10
+    create row spread
+        create small text "{class}"
+        create bar at n out of 10
+    for each i from 1 to 3
+        create row in left
+            create small text "Row {i}"
+            create line
+            if i is 2
+                create plain button "Two"
+                if tapped button "Two" say "two {i}"
+    for each p in pals
+        create card
+            create medium text "{name of p} will be {older of p and 10}, {tags of p}"
+            create outlined button "Birthday"
+            if tapped button "Birthday"
+                add 1 to age of p
+                set best to p
+    create tonal button "Go"
+    if tapped button "Go"
+        download "https://example.com"
+        go to other
+    create floating button "More" with icon star
+    if tapped button "More" choose picture into photo
+
+create page other
+    create title "Other"
+    create textbox name "Name"
+    create switch loud "Loud"
+    create slider n "Number" from 0.5 to 10
+    create choice mood "Happy", "Sad"
+    create filled button "Everything"
+    if tapped button "Everything"
+        play music "https://example.com/a.mp3" called "A"
+        go music to 10
+        resume music
+        in kotlin
+            android.util.Log.d("Meateorite", "n is " + Data.n)
+        remove item 1 from cards
+        try set n to number of name
+        otherwise vibrate for 0.2 seconds
+        sort pal_names
+        while n is more than 3 subtract 1 from n
+        repeat 2 times add 1 to n
+        go back
+    create plain button "Close app"
+    if tapped button "Close app" stop
+set pal_names to list of "b", "a"

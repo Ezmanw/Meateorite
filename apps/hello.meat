@@ -1,0 +1,14 @@
+note: change this, commit it, and GitHub builds the app for you
+create app "Hello" in wallpaper colours with bouncy motion
+use phone theme
+use icon star
+
+set taps to 0
+
+create page home
+    create title "Hello"
+    create row in middle
+        create huge text "{taps}"
+    create row in middle
+        create filled button "Tap me" with icon favourite
+    if tapped button "Tap me" add 1 to taps

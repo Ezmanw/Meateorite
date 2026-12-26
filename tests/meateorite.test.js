@@ -101,6 +101,38 @@ test("names that other languages keep for themselves", () => {
   assert.deepEqual(run('set class to 1\nset var to 2\nsay class + var'), ["3"]);
 });
 
+test("everyday words can be names", () => {
+  const source = `kind point has x and y
+set x to 1
+set y to 2
+set size to 3
+set speed to 4
+set red to 5
+set list to list of 1, 2
+set number to number of "7"
+set length to length of list
+set clock to clock of 61
+set check to 6
+set run to 1
+set play to run
+if play is run set run to play + 0
+set p to new point with 8 and 9
+set items to list of "a", "b"
+set names to list of items, items
+for each item in items
+    if item is "a" remove item from items
+set i to 1
+say "{x} {y} {size} {speed} {red} {list} {number} {length} {clock} {check} {x of p} {item i of items} {item 1 of item 1 of names}"`;
+  assert.deepEqual(run(source), ["1 2 3 4 5 1, 2 7 2 1:01 6 8 b b"]);
+  const file = path.join(require("node:os").tmpdir(), `names-${process.pid}.meat`);
+  fs.writeFileSync(file, source);
+  const result = spawnSync("bash", [path.join(__dirname, "languages.sh"), file], { encoding: "utf8" });
+  fs.unlinkSync(file);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  problem("say length", /needs "of" after it/);
+  check(GUY + "set x to 3\nset x of guy to x\ncreate page as red square at x of guy, 5 size 4\ncreate list names\nadd 1 to names");
+});
+
 test("moving, turning and following", () => {
   const at = (source, name = "guy", events, ticks = 60) => { const t = play(GUY + source, events, ticks).game.things().find(x => x.name === name); return [t.x, t.y, t.angle].map(n => Math.round(n)); };
   assert.deepEqual(at("always move guy left at 100 speed"), [220, 200, 0]);
@@ -164,4 +196,26 @@ test("apps only ask for the permissions they use", () => {
 test("every example is free of mistakes, and the web page has the latest files", () => {
   for (const file of fs.readdirSync(path.join(__dirname, "../examples")).filter(f => f.endsWith(".meat"))) check(example(file.slice(0, -5)));
   assert.equal(fs.readFileSync(path.join(__dirname, "../web-files.js"), "utf8"), require("../bundle.js").text, "run: node bundle.js");
+});
+
+test("everything in the booklet works", () => {
+  const text = fs.readFileSync(path.join(__dirname, "../BOOKLET.md"), "utf8");
+  const start = {
+    meateorite: "", app: 'create app "T" in blue with calm motion\nuse light theme\nuse icon star\n',
+    game: 'create window "T" 640 by 400 in white\ncreate guy from "guy.png" at 320, 200 size 48\n',
+  };
+  const blocks = [...text.matchAll(/```(\w+)\n([\s\S]*?)```/g)].filter(m => m[1] !== "out");
+  assert.ok(blocks.length > 40);
+  for (const [, kind, code] of blocks) {
+    let source = start[kind] + code;
+    if (kind === "game" && /\bcoin\b/.test(code) && !/create coin/.test(code)) source = source.replace(code, "create coin as yellow circle at 100, 100 size 30\n" + code);
+    try {
+      const program = check(source);
+      if (program.kind === "app") toProject(source);
+      else if (program.kind === "game") { assert.equal(play(source, [], 120).problem, null); toLove(source); }
+      else for (const language of ["javascript", "python"]) translate(source, language);
+    } catch (e) { assert.fail(`${e.message}\n\n${source}`); }
+  }
+  // The answers in the sums table
+  for (const [, sum, answer] of text.matchAll(/^\| `(\w+ of [^`]+)` \| ([\d:.]+) \|$/gm)) assert.deepEqual(run(`say ${sum}`), [answer]);
 });

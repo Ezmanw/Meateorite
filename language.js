@@ -47,11 +47,12 @@
     "try", "to", "kind", "give", "leave", "stop", "in", "remember", "every", "always", "move", "point", "turn", "keep",
     "resize", "drop", "jump", "land", "show", "hide", "play", "pause", "resume", "go", "open", "close", "choose", "notify",
     "vibrate", "run", "use"];
-  const RESERVED = new Set([...ACTIONS, ...FILLER, ...Object.keys(FUNCTIONS), ...COLOURS, "window", "page", "popup",
-    "app", "list", "each", "from", "as", "at", "by", "is", "not", "more", "less", "least", "most", "than", "and", "or", "of", "item",
-    "new", "has", "with", "yes", "no", "now", "touches", "touching", "any", "contains", "pressed", "tapped", "otherwise", "then", "times",
-    "second", "seconds", "random", "place", "note", "inside", "forward", "towards", "speed", "size", "gravity", "mouse",
-    "edge", "landed", "allowed", "music", "into", "x", "y", "divide", "same"]);
+  // Words that can never be names. Keep this short: every word here is one that a
+  // person might try to use. If the place in the line makes the meaning clear, leave it out.
+  const RESERVED = new Set([...FILLER, "create", "set", "add", "subtract", "remove", "say", "if", "repeat", "while", "for", "try", "to", "in",
+    "every", "always", "give", "each", "from", "as", "at", "by", "is", "not", "more", "less", "least", "most", "than",
+    "and", "or", "of", "new", "has", "with", "yes", "no", "now", "random", "touches", "any", "contains", "pressed", "tapped", "otherwise",
+    "then", "allowed", "landed", "mouse", "into", "note"]);
 
   // Which kind of program each word belongs to. Words not listed work everywhere.
   const ONLY = {
@@ -191,7 +192,8 @@
         this.expect("to", example);
         return { is: "random", low, high: this.value(), line };
       }
-      if (this.accept("list")) {
+      if (this.peek("list") && this.peekAt(1, "of")) {
+        this.at++;
         const example = 'set names to list of "Ana", "Bo"';
         this.expect("of", example);
         const items = [this.value()];
@@ -206,12 +208,14 @@
         this.expect("with", `new ${kind} with ${fields.join(" and ")}`);
         return { is: "new", kind, values: this.several(fields.length, `a new ${kind}`), line };
       }
-      if (this.accept("item")) {
-        const at = this.value();
+      if (this.itemComesNext()) {
+        this.at++;
+        const at = this.whichItem();
         this.expect("of", "item 1 of names");
         return { is: "item", at, list: this.single(), line };
       }
-      if (this.accept("music")) {
+      if (this.peek("music") && this.peekAt(1, "position", "length")) {
+        this.at++;
         return { is: "music", what: this.choose(["position", "length"], "set done to music position") };
       }
       if (this.isText()) return this.template(this.words[this.at++].value);
@@ -229,16 +233,30 @@
             this.at += 2;
             return { is: "call", name: word, values: this.several(action.length, `"${word}"`), line };
           }
-          if (word === "x" || word === "y" || !RESERVED.has(word)) {
+          if (!RESERVED.has(word)) {
             this.at += 2;
             return { is: "field", field: word, of: this.single(), line };
           }
         }
         if (this.program.actions.get(word)?.length === 0) { this.at++; return { is: "call", name: word, values: [], line }; }
-        if (word in FUNCTIONS) this.fail(`"${word}" needs "of" after it. Try: ${FUNCTIONS[word].example}`);
         if (!RESERVED.has(word)) { this.at++; return { is: "name", name: word, line }; }
       }
       this.fail(`I expected a number, a name, or something in "quotes" but ${this.describe()}.`);
+    }
+    // "item 2 of names" is one thing in a list, but "item" can also be a name: remove item from items
+    itemComesNext() {
+      const after = this.words[this.at + 1];
+      if (!this.peek("item") || !after || after.kind === "text") return false;
+      if (after.kind === "number") return true;
+      if (after.kind === "symbol") return after.value === "(" || (after.value === "-" && this.words[this.at + 2]?.kind === "number" && this.words.slice(this.at + 3).some(w => w.value === "of"));
+      return after.value === "random" || (!RESERVED.has(after.value) && !ACTIONS.includes(after.value) && this.words.slice(this.at + 2).some(w => w.kind === "word" && w.value === "of"));
+    }
+    // In "item i of names", "i of names" isn't a part of names. It's place i.
+    whichItem() {
+      const word = this.next?.value;
+      const isPart = word in FUNCTIONS || this.program.actions.has(word) || [...this.program.kinds.values()].some(fields => fields.includes(word));
+      if (this.next?.kind === "word" && this.peekAt(1, "of") && !isPart && !RESERVED.has(word)) { this.at++; return { is: "name", name: word, line: this.line }; }
+      return this.value();
     }
     template(text) {
       const parts = text.split(/\{([^}]*)\}/).map((part, i) => {
@@ -352,6 +370,8 @@
         const example = 'to greet person';
         const gives = !!r.accept("find");
         const name = r.name(example);
+        if (ACTIONS.includes(name)) r.fail(`I already know how to "${name}". Pick a different name.`);
+        if (name in FUNCTIONS) r.fail(`"${name} of" already does something. Pick a different name.`);
         const inputs = [];
         if (gives ? r.accept("of") : !r.done && !r.peek(":")) do inputs.push(r.name(example)); while (r.accept("and"));
         r.accept(":");
@@ -366,6 +386,8 @@
         do fields.push(r.name(example)); while (r.accept("and"));
         r.finish();
         if (program.actions.has(name) || program.kinds.has(name)) r.fail(`there is already something called "${name}".`);
+        const clash = fields.find(f => f in FUNCTIONS || program.actions.has(f));
+        if (clash) r.fail(`"${clash} of" already does something. Pick a different name for that part.`);
         if (new Set(fields).size !== fields.length) r.fail("each part needs its own name.");
         program.kinds.set(name, fields);
       }
@@ -419,6 +441,8 @@
 
     function create(r, indent, where) {
       if (where === "page") return part(r, indent);
+      // "create page home" makes a page, but "create page as red square ..." makes a thing called page
+      const what = word => r.peek(word) && !r.peekAt(1, "as", "from", ...COLOURS) && !!r.accept(word);
       if (r.accept("window")) {
         const example = 'create window "My Game" 640 by 400 in white';
         const title = r.text(example);
@@ -440,10 +464,10 @@
         r.expect("motion", example);
         return { do: "app", title, colour, motion };
       }
-      if (r.accept("list")) return { do: "list", name: r.name("create list names") };
-      if (r.accept("page")) return { do: "page", name: r.name("create page home"), body: body(r, indent, "page") };
-      if (r.accept("popup")) return { do: "popup", name: r.name("create popup confirm"), body: body(r, indent, "page") };
-      if (r.accept("overlay")) return { do: "overlay", name: r.name("create overlay bubble"), body: body(r, indent, "page") };
+      if (what("list")) return { do: "list", name: r.name("create list names") };
+      if (what("page")) return { do: "page", name: r.name("create page home"), body: body(r, indent, "page") };
+      if (what("popup")) return { do: "popup", name: r.name("create popup confirm"), body: body(r, indent, "page") };
+      if (what("overlay")) return { do: "overlay", name: r.name("create overlay bubble"), body: body(r, indent, "page") };
       if (r.accept("tab")) {
         const example = 'create tab "Timer" with icon timer to home';
         const label = r.text(example);
@@ -453,6 +477,7 @@
         return { do: "tab", label, icon, page: r.name(example) };
       }
       const example = 'create guy from "guy.png" at 320, 200 size 48';
+      if (r.peek(...COLOURS) && r.peekAt(1, ...SHAPES)) r.fail(`give it a name first. Try: create coin as ${r.next.value} ${r.words[r.at + 1].value} at 320, 200 size 48`);
       const name = r.name(example);
       const thing = { do: "thing", name };
       let look;
@@ -585,15 +610,15 @@
         case "set": {
           const example = "set score to 0";
           if (r.peekAt(1, "of")) {
-            const field = r.next.value;
-            if (field !== "x" && field !== "y") r.name(example); else r.at++;
+            const field = r.name(example);
             r.at++;
             const of = r.single();
             r.expect("to", `set ${field} of ${of.name ?? "guy"} to 5`);
             return { do: "setField", field, of, value: r.value() };
           }
-          if (r.accept("item")) {
-            const place = r.value();
+          if (r.itemComesNext()) {
+            r.at++;
+            const place = r.whichItem();
             r.expect("of", "set item 1 of names to \"Ana\"");
             const list = r.name("set item 1 of names to \"Ana\"");
             r.expect("to", "set item 1 of names to \"Ana\"");
@@ -620,7 +645,7 @@
         case "remove": {
           if (!r.done && r.words.slice(r.at).some(w => w.kind === "word" && w.value === "from")) {
             const example = "remove item 1 from names";
-            if (r.peek("item")) {
+            if (r.itemComesNext()) {
               r.at++;
               const place = r.value();
               r.expect("from", example);

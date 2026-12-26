@@ -104,7 +104,7 @@ fun PageSwitcher(content: @Composable (String) -> Unit) {
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val places = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { SnackbarHost(snackbar, if (tabs.isEmpty()) Modifier.navigationBarsPadding() else Modifier) },
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
             if (tabs.isNotEmpty()) NavigationBar(Modifier.fillMaxWidth()) {

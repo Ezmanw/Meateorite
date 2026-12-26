@@ -21,12 +21,12 @@ create page home
         otherwise
             add entry to items
             set entry to ""
-    for each item_name in items
+    for each item in items
         create card
             create row spread
-                create medium text item_name
+                create medium text item
                 create tonal button "Got it" with icon check
                 if tapped button "Got it"
-                    remove item_name from items
+                    remove item from items
                     add 1 to bought
     create small text "Things bought: {bought}"

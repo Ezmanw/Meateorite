@@ -1,0 +1,35 @@
+# Builds every program in apps/ into an Android app you can install.
+name: Build Android apps
+on:
+  push:
+    paths: ["apps/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "9.9.4" }
+      # Keeps the same signature, so a new build installs over the old one.
+      - uses: actions/cache@v4
+        with: { path: ~/.android/debug.keystore, key: app-signature }
+      - name: Install the Android platform
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
+      - name: Build
+        run: |
+          mkdir -p finished
+          for program in apps/*.meat; do
+            name=$(basename "$program" .meat)
+            node meateorite.js "$program" apk "build/$name"
+            cp "build/$name/app/build/outputs/apk/release/app-release.apk" "finished/$name.apk"
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: android-apps, path: finished/ }
